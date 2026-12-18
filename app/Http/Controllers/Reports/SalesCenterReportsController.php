@@ -38,9 +38,7 @@ class SalesCenterReportsController extends Controller
         // Summary statistics
         $total_sales = PatientItemPayment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -50,9 +48,7 @@ class SalesCenterReportsController extends Controller
 
         $total_transactions = PatientItemPayment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -61,9 +57,7 @@ class SalesCenterReportsController extends Controller
         // Detailed sales by item
         $details = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('status', 'Served')
             ->whereDate('served_at', '>=', $start_date)

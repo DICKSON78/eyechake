@@ -4,114 +4,103 @@ namespace App\Http\Controllers;
 
 use App\Http\Traits\ApiResponse;
 use App\Models\Clinic;
-use App\Models\Preference;
+use App\Services\ClinicProvisioner;
+use App\Support\ClinicContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
+/** Clinics are managed by the Director and Admin only (see the clinics.manage middleware). */
 class ClinicsController extends Controller
 {
     use ApiResponse;
 
-    /**
-     * Display a listing of the resource.
-     *
-     * @param Request $request
-     * @return \Illuminate\Http\Response
-     */
     public function index(Request $request)
     {
         $request->validate([
-            'per_page' => 'sometimes|integer|min:0',
+            'per_page' => 'sometimes|integer|min:1',
             'page' => 'sometimes|integer|min:1',
         ]);
 
-        $per_page = $request->per_page ?? 25;
-        $status = $request->status;
-        $q = $request->q;
-        $data = Clinic::query();
+        $data = Clinic::query()
+            ->when($request->status, fn ($query, $status) => $query->where('status', $status))
+            ->when($request->q, function ($query, $q) {
+                $query->where(function ($query) use ($q) {
+                    $query->where('name', 'like', '%' . $q . '%')
+                        ->orWhere('phone', 'like', '%' . $q . '%')
+                        ->orWhere('email', 'like', '%' . $q . '%');
+                });
+            })
+            ->orderBy('id')
+            ->paginate($request->per_page ?? 25);
+        $data->append('has_sms_account');
 
-        if ($status) {
-            //$data->where('status', $status);
-        }
-
-        if ($q) {
-            $data->where(function ($query) use ($q) {
-                $query->where('name', 'like', '%' . $q . '%');
-                $query->orWhere('phone', 'like', '%' . $q . '%');
-                $query->orWhere('email', 'like', '%' . $q . '%');
-            });
-        }
-
-        $data = $data->paginate($per_page);
         return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
+    /** Clinics a website visitor can book at. Public, so only what is already advertised. */
+    public function publicIndex()
     {
-        $request->validate([
-            'name' => 'required',
+        $data = Clinic::where('status', 'Active')->orderBy('id')->get(['id', 'name', 'address']);
+
+        return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
+    }
+
+    public function store(Request $request, ClinicProvisioner $provisioner)
+    {
+        $input = $request->validate([
+            'name' => 'required|string|max:255|unique:clinics,name',
+            'phone' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'address' => 'nullable|string|max:255',
+            // Empty or 0: start clean, like a new system.
+            'copy_from_clinic_id' => 'nullable|integer|min:0',
         ]);
 
-        $data = Clinic::create($request->except('logo'));
-        if ($data) {
-            Preference::insert([
-                ['clinic_id' => $data->id, 'key' => 'CONSULTATION_MESSAGE', 'value' => 'Habari {name}, Hongera na asante kwa kupata huduma kwetu. Ni tumaini letu umepata huduma stahiki. Kwa maoni kuhusu huduma zetu tuma ujumbe au piga simu namba 0676 506 323. Karibu sana.'],
-                ['clinic_id' => $data->id, 'key' => 'PATIENT_TO_RETURN_REMINDER_MESSAGE', 'value' => 'Habari {name}, Tunakukumbusha kurudi kumuona daktari kesho tarehe {date} kwa ajili ya vipimo ili kufuatilia maendeleo ya afya ya macho yako. Wasiliana nasi 0676 506 323.'],
-                ['clinic_id' => $data->id, 'key' => 'SEND_MESSAGES', 'value' => 'No'],
-                ['clinic_id' => $data->id, 'key' => 'SEND_REMINDER_MESSAGES_AT', 'value' => '11:00'],
-                ['clinic_id' => $data->id, 'key' => 'SMS_SENDER_NAME', 'value' => 'INFO'],
-                ['clinic_id' => $data->id, 'key' => 'MARKETING_MODULE', 'value' => 'No'],
+        $source = $request->copy_from_clinic_id ? Clinic::findOrFail($request->copy_from_clinic_id) : null;
+        unset($input['copy_from_clinic_id']);
+
+        $data = $provisioner->create($input, $source, $request->user()->id);
+
+        return $this->sendResponse($data, Response::HTTP_OK, 'Clinic created successfully.');
+    }
+
+    public function show($id)
+    {
+        return $this->sendResponse(Clinic::findOrFail($id)->append('has_sms_account'), Response::HTTP_OK, 'Success.');
+    }
+
+    public function update(Request $request, $id)
+    {
+        $data = Clinic::findOrFail($id);
+
+        $input = $request->validate([
+            'name' => 'sometimes|required|string|max:255|unique:clinics,name,' . $data->id,
+            'phone' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'address' => 'nullable|string|max:255',
+            'status' => 'sometimes|required|in:Active,Inactive',
+            'macksms_sender_id' => 'nullable|string|max:11',
+            'macksms_api_key' => 'nullable|string|max:255|required_with:macksms_secret_key',
+            'macksms_secret_key' => 'nullable|string|max:255|required_with:macksms_api_key',
+        ]);
+
+        // The saved keys are never shown, so an empty field means "not changed".
+        foreach (['macksms_api_key', 'macksms_secret_key'] as $key) {
+            if (empty($input[$key])) {
+                unset($input[$key]);
+            }
+        }
+
+        if (($input['status'] ?? null) === 'Inactive'
+            && !Clinic::where('status', 'Active')->whereKeyNot($data->id)->exists()) {
+            throw ValidationException::withMessages([
+                'status' => 'At least one clinic must stay active.',
             ]);
         }
 
-        return $this->sendResponse($data, Response::HTTP_OK, 'Created successfully.');
-    }
+        $data->update($input);
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        $data = Clinic::findOrFail($id);
-        return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request $request
-     * @param  int $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-        $request->validate([
-            'name' => 'sometimes|required',
-            //'status' => 'sometimes|required|in:Active,Inactive',
-        ]);
-
-        $data = Clinic::findOrFail($id);
-        $data->update($request->except('logo'));
-        return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        //
+        return $this->sendResponse($data->append('has_sms_account'), Response::HTTP_OK, 'Saved successfully.');
     }
 }

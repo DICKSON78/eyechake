@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Traits\ApiResponse;
 use App\Models\EmployeeReport;
+use App\Models\UserPrivilege;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -12,6 +13,20 @@ use Illuminate\Support\Facades\DB;
 class EmployeeReportsController extends Controller
 {
     use ApiResponse;
+
+    /** Admin, Director and HR handle the reports of other employees. Everyone else has their own only. */
+    private function managesReports($user): bool
+    {
+        return $user->is_admin
+            || $user->canManageClinics()
+            || $user->role === 'HR'
+            || in_array('employee_management', UserPrivilege::getPrivilegesAsArray($user->id), true);
+    }
+
+    private function mayOpen($user, EmployeeReport $report): bool
+    {
+        return (int) $report->employee_id === (int) $user->id || $this->managesReports($user);
+    }
 
     /**
      * Display a listing of the resource.
@@ -35,13 +50,6 @@ class EmployeeReportsController extends Controller
             $user = $request->user();
             $per_page = $request->per_page ?? 25;
 
-            // Handle clinic filtering
-            if (!$user || ($user->is_admin ?? false)) {
-                $clinic_id = $request->clinic_id;
-            } else {
-                $clinic_id = $user->clinic_id ?? null;
-            }
-
             $query = EmployeeReport::with([
                 'employee',
                 'submittedBy',
@@ -50,17 +58,9 @@ class EmployeeReportsController extends Controller
                 'creator',
             ]);
 
-            // If not admin, employees can only see their own reports
-            // Managers/admins can see all reports in their clinic
-            if ($user && !($user->is_admin ?? false) && !$request->has('employee_id')) {
+            if (!$this->managesReports($user)) {
                 $query->where('employee_id', $user->id);
-            }
-
-            if ($clinic_id) {
-                $query->where('clinic_id', $clinic_id);
-            }
-
-            if ($request->employee_id) {
+            } elseif ($request->employee_id) {
                 $query->where('employee_id', $request->employee_id);
             }
 
@@ -128,8 +128,7 @@ class EmployeeReportsController extends Controller
             'employee_id' => 'sometimes|exists:users,id', // For admins to create reports for others
         ]);
 
-        $clinic_id = $user->is_admin ? $request->clinic_id : ($user->clinic_id ?? null);
-        $employee_id = $request->employee_id ?? $user->id;
+        $employee_id = $this->managesReports($user) ? ($request->employee_id ?? $user->id) : $user->id;
 
         // Validate end_date based on report_type
         $reportDate = Carbon::parse($request->report_date);
@@ -153,7 +152,6 @@ class EmployeeReportsController extends Controller
         }
 
         $report = EmployeeReport::create([
-            'clinic_id' => $clinic_id,
             'employee_id' => $employee_id,
             'report_type' => $request->report_type,
             'report_date' => $reportDate,
@@ -199,6 +197,10 @@ class EmployeeReportsController extends Controller
             'clinic',
         ])->findOrFail($id);
 
+        if (!$this->mayOpen(request()->user(), $report)) {
+            return $this->sendResponse(null, Response::HTTP_FORBIDDEN, 'You can only open your own reports.');
+        }
+
         return $this->sendResponse($report, Response::HTTP_OK, 'Employee report retrieved successfully.');
     }
 
@@ -220,11 +222,11 @@ class EmployeeReportsController extends Controller
         $report = EmployeeReport::findOrFail($id);
 
         // Employees can only edit their own reports if status is Draft
-        if ($report->employee_id !== $user->id && !$user->is_admin) {
+        if (!$this->mayOpen($user, $report)) {
             return $this->sendResponse(null, Response::HTTP_FORBIDDEN, 'You can only edit your own reports.');
         }
 
-        if ($report->status !== 'Draft' && !$user->is_admin) {
+        if ($report->status !== 'Draft' && !$this->managesReports($user)) {
             return $this->sendResponse(null, Response::HTTP_BAD_REQUEST, 'Only draft reports can be edited.');
         }
 
@@ -307,8 +309,14 @@ class EmployeeReportsController extends Controller
     {
         $report = EmployeeReport::findOrFail($id);
 
-        // Only allow deletion of draft reports or by admin
-        if ($report->status !== 'Draft' && !request()->user()->is_admin) {
+        $user = request()->user();
+
+        if (!$this->mayOpen($user, $report)) {
+            return $this->sendResponse(null, Response::HTTP_FORBIDDEN, 'You can only delete your own reports.');
+        }
+
+        // Only managers may delete a report that has been submitted
+        if ($report->status !== 'Draft' && !$this->managesReports($user)) {
             return $this->sendResponse(null, Response::HTTP_BAD_REQUEST, 'Only draft reports can be deleted.');
         }
 
@@ -333,7 +341,7 @@ class EmployeeReportsController extends Controller
         
         $report = EmployeeReport::findOrFail($id);
 
-        if ($report->employee_id !== $user->id && !$user->is_admin) {
+        if (!$this->mayOpen($user, $report)) {
             return $this->sendResponse(null, Response::HTTP_FORBIDDEN, 'You can only submit your own reports.');
         }
 
@@ -367,6 +375,11 @@ class EmployeeReportsController extends Controller
     public function approve(Request $request, $id)
     {
         $user = request()->user();
+
+        if (!$this->managesReports($user)) {
+            return $this->sendResponse(null, Response::HTTP_FORBIDDEN, 'Only a manager can approve or reject reports.');
+        }
+
         $report = EmployeeReport::findOrFail($id);
 
         if ($report->status !== 'Submitted') {
@@ -400,6 +413,11 @@ class EmployeeReportsController extends Controller
     public function reject(Request $request, $id)
     {
         $user = request()->user();
+
+        if (!$this->managesReports($user)) {
+            return $this->sendResponse(null, Response::HTTP_FORBIDDEN, 'Only a manager can approve or reject reports.');
+        }
+
         $report = EmployeeReport::findOrFail($id);
 
         $request->validate([

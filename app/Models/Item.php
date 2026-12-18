@@ -2,24 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Item extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $fillable = [
         'clinic_id', 'name', 'code', 'generic_name', 'brand_name', 'category', 'item_type_id', 'consultation_type_id', 'unit_of_measure_id', 'lens_type_id',
         'is_consultation_item', 'is_stock_item', 'balance', 'new_balance', 'unit_buying_price', 'selling_price', 'templates', 'status',
         'expiry_date', 'has_expiry', 'minimum_stock',
     ];
-
-    public function clinic()
-    {
-        return $this->belongsTo(Clinic::class, 'clinic_id');
-    }
 
     public function item_type()
     {

@@ -10,7 +10,6 @@ import {
 import SearchIcon from "@mui/icons-material/SearchRounded";
 import TextField from "../../../../components/TextField";
 import Select from "../../../../components/Select";
-import SelectClinic from "../../../../components/SelectClinic";
 import useFetch from "../../../../hooks/useFetch";
 
 import { throttle, safeExtractArray } from "../../../../helpers";
@@ -124,21 +123,6 @@ const Filters = ({ params, setParams, ...rest }) => {
               onChange={(value) => setParams({ ...params, status: value })}
             />
           </Grid>
-          {window.user && window.user.role === "Admin" ? (
-            <Grid
-              item
-              md={3}
-              sm={12}
-              xs={12}
-            >
-              <SelectClinic
-                clearable
-                onChange={(value) =>
-                  setParams({ ...params, clinic_id: value?.id })
-                }
-              />
-            </Grid>
-          ) : null}
           <Grid
             item
             md={3}

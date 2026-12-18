@@ -2,6 +2,7 @@
 
 namespace App\Models\Marketing;
 
+use App\Models\Concerns\BelongsToClinic;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MarketingStrategy extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $fillable = [
         'title', 'overview', 'goals', 'target_audience', 'budget', 'channels', 'created_by', 'status',

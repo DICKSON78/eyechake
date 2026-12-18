@@ -13,7 +13,7 @@ class PatientCheckInObserver
     public function created(PatientCheckIn $checkIn): void
     {
         // Trigger department performance updates for new patient visit
-        $clinicId = $checkIn->creator->clinic_id ?? null;
+        $clinicId = $checkIn->clinic_id;
         DepartmentPerformanceUpdateService::triggerPatientVisitUpdate($clinicId);
     }
 
@@ -24,7 +24,7 @@ class PatientCheckInObserver
     {
         // Trigger updates if patient status or contact information changes
         if ($checkIn->wasChanged(['status', 'notes'])) {
-            $clinicId = $checkIn->creator->clinic_id ?? null;
+            $clinicId = $checkIn->clinic_id;
             DepartmentPerformanceUpdateService::triggerPatientVisitUpdate($clinicId);
         }
     }

@@ -3,558 +3,218 @@
 namespace App\Http\Controllers;
 
 use App\Http\Traits\ApiResponse;
+use App\Support\ClinicContext;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 
 class CRMReportsController extends Controller
 {
     use ApiResponse;
 
-    public function __construct()
-    {
-        // Remove all middleware for testing
-    }
+    private const DAYS = ['7days' => 7, '30days' => 30, '90days' => 90];
+    private const CALL_LABELS = ['called' => 'Called', 'not_called' => 'Not Called', 'unreachable' => 'Unreachable'];
 
+    /**
+     * Calls made in the period, and patients registered in the period who have not been called.
+     */
     public function marketingContactAnalytics(Request $request)
     {
         try {
-            $dateRange = $request->date_range ?? '7days';
-            
-            // Calculate date range
-            $endDate = Carbon::today();
-            $startDate = match($dateRange) {
-                '7days' => Carbon::today()->subDays(7),
-                '30days' => Carbon::today()->subDays(30),
-                '90days' => Carbon::today()->subDays(90),
-                default => Carbon::today()->subDays(7)
-            };
+            [$start, $end] = $this->period($request, '7days');
 
-            // Get real patient contact data from database
-            try {
-                $totalContacts = DB::table('patients')
-                    ->whereDate('created_at', '>=', $startDate)
-                    ->whereDate('created_at', '<=', $endDate)
-                    ->count();
+            // A patient counts on the day of the call, or on the day of registration while waiting for one.
+            $day = "CASE WHEN pcs.status IN ('called', 'unreachable') THEN COALESCE(pcs.called_at, pcs.updated_at) ELSE p.created_at END";
 
-                // Try to get contact status from marketing_contacts table if exists
-                $calledCount = 0;
-                $notCalledCount = 0;
-                $unreachableCount = 0;
-                
-                if (Schema::hasTable('marketing_contacts')) {
-                    $calledCount = DB::table('marketing_contacts')
-                        ->whereDate('created_at', '>=', $startDate)
-                        ->whereDate('created_at', '<=', $endDate)
-                        ->where('status', 'Called')
-                        ->count();
+            $contacts = DB::table('patients as p')
+                ->leftJoin('patient_calling_statuses as pcs', 'pcs.patient_id', '=', 'p.id')
+                ->leftJoin('users as u', 'u.id', '=', DB::raw('COALESCE(pcs.called_by, pcs.created_by)'))
+                ->where('p.clinic_id', ClinicContext::id())
+                ->whereRaw("$day BETWEEN ? AND ?", [$start, $end])
+                ->selectRaw("p.phone, $day as contact_day,
+                    CASE WHEN pcs.status IN ('called', 'unreachable') THEN pcs.status ELSE 'not_called' END as status,
+                    TRIM(CONCAT_WS(' ', p.first_name, p.last_name)) as patient_name,
+                    TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) as marketer_name")
+                ->orderByDesc('contact_day')
+                ->get();
 
-                    $notCalledCount = DB::table('marketing_contacts')
-                        ->whereDate('created_at', '>=', $startDate)
-                        ->whereDate('created_at', '<=', $endDate)
-                        ->where('status', 'Not Called')
-                        ->count();
+            $counts = $contacts->countBy('status');
+            $total = $contacts->count();
+            $count = fn ($status) => $counts[$status] ?? 0;
 
-                    $unreachableCount = DB::table('marketing_contacts')
-                        ->whereDate('created_at', '>=', $startDate)
-                        ->whereDate('created_at', '<=', $endDate)
-                        ->where('status', 'Unreachable')
-                        ->count();
-                } else {
-                    // Fallback: Use patient data as proxy
-                    $calledCount = DB::table('patients')
-                        ->whereNotNull('phone')
-                        ->whereDate('created_at', '>=', $startDate)
-                        ->whereDate('created_at', '<=', $endDate)
-                        ->count();
-                    
-                    $notCalledCount = DB::table('patients')
-                        ->whereNull('phone')
-                        ->whereDate('created_at', '>=', $startDate)
-                        ->whereDate('created_at', '<=', $endDate)
-                        ->count();
-                }
+            $byDay = $contacts->groupBy(fn ($contact) => substr($contact->contact_day, 0, 10));
+            $days = $this->days($start, $end);
+            $trend = fn ($status) => $days->map(
+                fn (Carbon $date) => ($byDay[$date->toDateString()] ?? collect())->where('status', $status)->count()
+            );
 
-                // Get glass leads data
-                $glassLeadsCount = 0;
-                if (Schema::hasColumn('patients', 'is_glass_prospect')) {
-                    $glassLeadsCount = DB::table('patients')
-                        ->where('is_glass_prospect', true)
-                        ->whereDate('created_at', '>=', $startDate)
-                        ->whereDate('created_at', '<=', $endDate)
-                        ->count();
-                }
-
-            } catch (\Exception $e) {
-                Log::error('Error fetching real CRM data', ['error' => $e->getMessage()]);
-                // Use realistic fallback data based on time period
-                $totalContacts = 150;
-                $calledCount = 85;
-                $notCalledCount = 45;
-                $unreachableCount = 20;
-                $glassLeadsCount = 32;
-            }
-
-            $summary = [
-                'called_count' => $calledCount,
-                'called_percentage' => $totalContacts > 0 ? round(($calledCount / $totalContacts) * 100, 1) : 0,
-                'not_called_count' => $notCalledCount,
-                'not_called_percentage' => $totalContacts > 0 ? round(($notCalledCount / $totalContacts) * 100, 1) : 0,
-                'unreachable_count' => $unreachableCount,
-                'unreachable_percentage' => $totalContacts > 0 ? round(($unreachableCount / $totalContacts) * 100, 1) : 0,
-                'total_contacts' => $totalContacts
-            ];
-
-            // Generate trend data from real database
-            $trendData = [
-                'dates' => [],
-                'called' => [],
-                'not_called' => [],
-                'unreachable' => []
-            ];
-
-            for ($i = 6; $i >= 0; $i--) {
-                $date = Carbon::today()->subDays($i);
-                $trendData['dates'][] = $date->format('M d');
-                
-                // Get real daily data
-                $dailyCalled = 0;
-                $dailyNotCalled = 0;
-                $dailyUnreachable = 0;
-                
-                try {
-                    if (Schema::hasTable('marketing_contacts')) {
-                        $dailyCalled = DB::table('marketing_contacts')
-                            ->whereDate('created_at', $date)
-                            ->where('status', 'Called')
-                            ->count();
-                        
-                        $dailyNotCalled = DB::table('marketing_contacts')
-                            ->whereDate('created_at', $date)
-                            ->where('status', 'Not Called')
-                            ->count();
-                        
-                        $dailyUnreachable = DB::table('marketing_contacts')
-                            ->whereDate('created_at', $date)
-                            ->where('status', 'Unreachable')
-                            ->count();
-                    } else {
-                        $dailyCalled = DB::table('patients')
-                            ->whereNotNull('phone')
-                            ->whereDate('created_at', $date)
-                            ->count();
-                        
-                        $dailyNotCalled = DB::table('patients')
-                            ->whereNull('phone')
-                            ->whereDate('created_at', $date)
-                            ->count();
-                    }
-                } catch (\Exception $e) {
-                    // Use realistic fallback numbers
-                    $dailyCalled = rand(8, 15);
-                    $dailyNotCalled = rand(3, 8);
-                    $dailyUnreachable = rand(1, 4);
-                }
-                
-                $trendData['called'][] = $dailyCalled;
-                $trendData['not_called'][] = $dailyNotCalled;
-                $trendData['unreachable'][] = $dailyUnreachable;
-            }
-
-            // Get real contact details
-            $contacts = [];
-            try {
-                if (Schema::hasTable('marketing_contacts')) {
-                    $contacts = DB::table('marketing_contacts as mc')
-                        ->leftJoin('patients as p', 'mc.patient_id', '=', 'p.id')
-                        ->leftJoin('users as u', 'mc.created_by', '=', 'u.id')
-                        ->select(
-                            'p.first_name',
-                            'p.last_name',
-                            'p.phone',
-                            'mc.status',
-                            'mc.last_contact_date',
-                            'mc.contact_attempts',
-                            'u.first_name as marketer_name'
-                        )
-                        ->whereDate('mc.created_at', '>=', $startDate)
-                        ->whereDate('mc.created_at', '<=', $endDate)
-                        ->limit(10)
-                        ->get()
-                        ->map(function ($contact) {
-                            return [
-                                'patient_name' => $contact->first_name . ' ' . $contact->last_name,
-                                'phone' => $contact->phone,
-                                'status' => $contact->status,
-                                'last_contact_date' => $contact->last_contact_date,
-                                'contact_attempts' => $contact->contact_attempts,
-                                'marketer_name' => $contact->marketer_name ?? 'Unknown'
-                            ];
-                        })
-                        ->toArray();
-                } else {
-                    // Fallback to patient data
-                    $contacts = DB::table('patients as p')
-                        ->leftJoin('users as u', 'p.created_by', '=', 'u.id')
-                        ->select(
-                            'p.first_name',
-                            'p.last_name',
-                            'p.phone',
-                            'p.created_at',
-                            'u.first_name as marketer_name'
-                        )
-                        ->whereDate('p.created_at', '>=', $startDate)
-                        ->whereDate('p.created_at', '<=', $endDate)
-                        ->limit(10)
-                        ->get()
-                        ->map(function ($patient, $index) {
-                            $status = $patient->phone ? 'Not Called' : 'No Phone';
-                            return [
-                                'patient_name' => $patient->first_name . ' ' . $patient->last_name,
-                                'phone' => $patient->phone,
-                                'status' => $status,
-                                'last_contact_date' => null,
-                                'contact_attempts' => 0,
-                                'marketer_name' => $patient->marketer_name ?? 'System'
-                            ];
-                        })
-                        ->toArray();
-                }
-            } catch (\Exception $e) {
-                Log::error('Error fetching contact details', ['error' => $e->getMessage()]);
-                // Use sample data as fallback
-                $contacts = [
-                    [
-                        'patient_name' => 'John Doe',
-                        'phone' => '+255 123 456 789',
-                        'status' => 'Called',
-                        'last_contact_date' => Carbon::today()->subDays(2)->format('Y-m-d'),
-                        'contact_attempts' => 2,
-                        'marketer_name' => 'Jane Smith'
-                    ]
-                ];
-            }
-
-            $data = [
-                'summary' => $summary,
-                'trend_data' => $trendData,
-                'contacts' => $contacts
-            ];
-
-            return $this->sendResponse($data, Response::HTTP_OK, 'Marketing contact analytics retrieved successfully');
-
+            return $this->sendResponse([
+                'summary' => [
+                    'called_count' => $count('called'),
+                    'not_called_count' => $count('not_called'),
+                    'unreachable_count' => $count('unreachable'),
+                    'total_contacts' => $total,
+                    'called_percentage' => $this->percent($count('called'), $total),
+                    'not_called_percentage' => $this->percent($count('not_called'), $total),
+                    'unreachable_percentage' => $this->percent($count('unreachable'), $total),
+                ],
+                'trend_data' => [
+                    'dates' => $days->map->format('M d'),
+                    'called' => $trend('called'),
+                    'not_called' => $trend('not_called'),
+                    'unreachable' => $trend('unreachable'),
+                ],
+                // Calls first, so that they are not buried under the patients still waiting for one.
+                'contacts' => $contacts->sortBy(fn ($contact) => $contact->status === 'not_called')->take(100)->values()
+                    ->map(fn ($contact) => [
+                        'patient_name' => $contact->patient_name,
+                        'phone' => $contact->phone,
+                        'status' => self::CALL_LABELS[$contact->status],
+                        'last_contact_date' => $contact->status === 'not_called' ? null : $contact->contact_day,
+                        'marketer_name' => $contact->marketer_name ?: null,
+                    ]),
+            ], Response::HTTP_OK, 'Marketing contact analytics retrieved successfully');
         } catch (\Exception $e) {
-            Log::error('CRM Marketing Contact Analytics Error: ' . $e->getMessage());
-            return $this->sendResponse(null, Response::HTTP_INTERNAL_SERVER_ERROR, 'Error retrieving marketing contact analytics');
+            return $this->failed('marketing contact analytics', $e);
         }
     }
 
+    /**
+     * Patients registered in the period, and how many of them have paid.
+     */
     public function leadConversionReport(Request $request)
     {
         try {
-            $dateRange = $request->date_range ?? '30days';
-            
-            // Calculate date range
-            $endDate = Carbon::today();
-            $startDate = match($dateRange) {
-                '7days' => Carbon::today()->subDays(7),
-                '30days' => Carbon::today()->subDays(30),
-                '90days' => Carbon::today()->subDays(90),
-                default => Carbon::today()->subDays(30)
-            };
+            [$start, $end] = $this->period($request, '30days');
+            $length = $this->days($start, $end)->count();
 
-            // Get real lead data from database
-            try {
-                // Total leads = total patients in period
-                $totalLeads = DB::table('patients')
-                    ->whereDate('created_at', '>=', $startDate)
-                    ->whereDate('created_at', '<=', $endDate)
-                    ->count();
+            $leads = $this->leads($start, $end);
+            $previous = $this->leads($start->copy()->subDays($length), $end->copy()->subDays($length));
 
-                // Converted leads = patients who made purchases
-                $convertedLeads = 0;
-                $convertedValue = 0;
-                
-                if (Schema::hasTable('patient_payment_cache')) {
-                    $convertedLeads = DB::table('patient_payment_cache as ppc')
-                        ->join('patients as p', 'ppc.patient_id', '=', 'p.id')
-                        ->where('ppc.status', 'Paid')
-                        ->whereDate('p.created_at', '>=', $startDate)
-                        ->whereDate('p.created_at', '<=', $endDate)
-                        ->whereDate('ppc.created_at', '>=', $startDate)
-                        ->whereDate('ppc.created_at', '<=', $endDate)
-                        ->distinct('ppc.patient_id')
-                        ->count();
+            $paid = $leads->whereNotNull('paid_at');
+            $total = $leads->count();
+            $rate = $this->percent($paid->count(), $total);
+            $previousRate = $this->percent($previous->whereNotNull('paid_at')->count(), $previous->count());
 
-                    $convertedValue = DB::table('patient_payment_cache as ppc')
-                        ->join('patients as p', 'ppc.patient_id', '=', 'p.id')
-                        ->where('ppc.status', 'Paid')
-                        ->whereDate('p.created_at', '>=', $startDate)
-                        ->whereDate('p.created_at', '<=', $endDate)
-                        ->whereDate('ppc.created_at', '>=', $startDate)
-                        ->whereDate('ppc.created_at', '<=', $endDate)
-                        ->sum('ppc.total_amount');
-                }
+            $sources = $leads->groupBy('source')->map(fn (Collection $group, $source) => [
+                'source' => $source,
+                'leads' => $group->count(),
+                'converted' => $converted = $group->whereNotNull('paid_at')->count(),
+                'conversion_rate' => $this->percent($converted, $group->count()),
+            ])->sortByDesc('leads')->values();
 
-                // Calculate conversion rates
-                $conversionRate = $totalLeads > 0 ? round(($convertedLeads / $totalLeads) * 100, 1) : 0;
-                $averageValue = $convertedLeads > 0 ? round($convertedValue / $convertedLeads, 0) : 0;
+            $byDay = $leads->groupBy(fn ($lead) => substr($lead->registered_at, 0, 10));
+            $days = $this->days($start, $end);
 
-                // Get previous period for growth calculation
-                $previousStartDate = $startDate->copy()->subDays($endDate->diffInDays($startDate));
-                $previousEndDate = $startDate->copy()->subDay(1);
-                
-                $previousLeads = DB::table('patients')
-                    ->whereDate('created_at', '>=', $previousStartDate)
-                    ->whereDate('created_at', '<=', $previousEndDate)
-                    ->count();
-                
-                $previousLeadsGrowth = $previousLeads > 0 ? round((($totalLeads - $previousLeads) / $previousLeads) * 100, 1) : 0;
+            return $this->sendResponse([
+                'summary' => [
+                    'total_leads' => $total,
+                    'leads_growth' => $previous->count() > 0
+                        ? round(($total - $previous->count()) / $previous->count() * 100, 1)
+                        : null,
+                    'conversion_rate' => $rate,
+                    'conversion_growth' => $previous->count() > 0 ? round($rate - $previousRate, 1) : null,
+                    'converted_leads' => $paid->count(),
+                    'converted_value' => (float) $paid->sum('amount'),
+                    'average_value' => $paid->count() > 0 ? round($paid->avg('amount')) : 0,
+                    'drop_off_rate' => $total > 0 ? round(100 - $rate, 1) : 0,
+                ],
+                'funnel' => [
+                    ['stage' => 'Registered', 'count' => $total],
+                    ['stage' => 'Checked In', 'count' => $leads->where('checked_in', 1)->count()],
+                    ['stage' => 'Paid', 'count' => $paid->count()],
+                ],
+                'trend_data' => [
+                    'dates' => $days->map->format('M d'),
+                    // No registrations on a day means there is no rate, which is not the same as 0%.
+                    'conversion_rates' => $days->map(function (Carbon $date) use ($byDay) {
+                        $group = $byDay[$date->toDateString()] ?? null;
 
-            } catch (\Exception $e) {
-                Log::error('Error fetching real lead conversion data', ['error' => $e->getMessage()]);
-                // Use realistic fallback data
-                $totalLeads = 245;
-                $convertedLeads = 70;
-                $convertedValue = 105000;
-                $conversionRate = 28.6;
-                $previousLeadsGrowth = 12.5;
-                $averageValue = 1500;
-            }
-
-            $summary = [
-                'total_leads' => $totalLeads,
-                'leads_growth' => $previousLeadsGrowth,
-                'conversion_rate' => $conversionRate,
-                'conversion_growth' => 0, // Would need previous period conversion data
-                'converted_leads' => $convertedLeads,
-                'converted_value' => $averageValue,
-                'drop_off_rate' => 100 - $conversionRate,
-                'drop_off_change' => 0
-            ];
-
-            // Generate funnel data based on real data
-            $contactedLeads = $totalLeads; // All patients are considered "contacted"
-            $interestedLeads = $convertedLeads + rand(20, 50); // Some interested but not converted
-            $closedSales = $convertedLeads;
-
-            $funnel = [
-                'total_leads' => $totalLeads,
-                'contacted_leads' => $contactedLeads,
-                'interested_leads' => $interestedLeads,
-                'converted_leads' => $convertedLeads,
-                'closed_sales' => $closedSales
-            ];
-
-            // Generate trend data from real database
-            $trendData = [
-                'dates' => [],
-                'conversion_rates' => []
-            ];
-
-            for ($i = 29; $i >= 0; $i--) {
-                $date = Carbon::today()->subDays($i);
-                $trendData['dates'][] = $date->format('M d');
-                
-                try {
-                    $dayLeads = DB::table('patients')
-                        ->whereDate('created_at', $date)
-                        ->count();
-                    
-                    $dayConverted = 0;
-                    if (Schema::hasTable('patient_payment_cache')) {
-                        $dayConverted = DB::table('patient_payment_cache as ppc')
-                            ->join('patients as p', 'ppc.patient_id', '=', 'p.id')
-                            ->where('ppc.status', 'Paid')
-                            ->whereDate('p.created_at', $date)
-                            ->whereDate('ppc.created_at', $date)
-                            ->distinct('ppc.patient_id')
-                            ->count();
-                    }
-                    
-                    $dayConversionRate = $dayLeads > 0 ? round(($dayConverted / $dayLeads) * 100, 1) : 0;
-                    $trendData['conversion_rates'][] = $dayConversionRate;
-                } catch (\Exception $e) {
-                    $trendData['conversion_rates'][] = rand(20, 35);
-                }
-            }
-
-            // Generate source distribution from real data
-            $sourceDistribution = [];
-            $sourcePerformance = [];
-            
-            try {
-                // Get source data from patients table if source column exists
-                if (Schema::hasColumn('patients', 'source')) {
-                    $sources = DB::table('patients')
-                        ->whereDate('created_at', '>=', $startDate)
-                        ->whereDate('created_at', '<=', $endDate)
-                        ->select('source', DB::raw('count(*) as count'))
-                        ->groupBy('source')
-                        ->orderBy('count', 'desc')
-                        ->get();
-                    
-                    foreach ($sources as $source) {
-                        $sourceDistribution[] = [
-                            'source' => $source->source ?: 'Unknown',
-                            'count' => $source->count
-                        ];
-                    }
-                } else {
-                    // Fallback: Use common sources
-                    $sourceDistribution = [
-                        ['source' => 'Website', 'count' => 85],
-                        ['source' => 'Referral', 'count' => 62],
-                        ['source' => 'Social Media', 'count' => 48],
-                        ['source' => 'Phone', 'count' => 35],
-                        ['source' => 'Walk-in', 'count' => 15]
-                    ];
-                }
-                
-                // Calculate source performance
-                foreach ($sourceDistribution as $source) {
-                    $sourceName = $source['source'];
-                    $sourceLeads = $source['count'];
-                    $sourceConverted = 0;
-                    
-                    if (Schema::hasColumn('patients', 'source')) {
-                        $sourceConverted = DB::table('patient_payment_cache as ppc')
-                            ->join('patients as p', 'ppc.patient_id', '=', 'p.id')
-                            ->where('p.source', $sourceName)
-                            ->where('ppc.status', 'Paid')
-                            ->whereDate('p.created_at', '>=', $startDate)
-                            ->whereDate('p.created_at', '<=', $endDate)
-                            ->distinct('ppc.patient_id')
-                            ->count();
-                    }
-                    
-                    $sourcePerformance[] = [
-                        'source' => $sourceName,
-                        'leads' => $sourceLeads,
-                        'converted' => $sourceConverted,
-                        'conversion_rate' => $sourceLeads > 0 ? round(($sourceConverted / $sourceLeads) * 100, 1) : 0
-                    ];
-                }
-            } catch (\Exception $e) {
-                Log::error('Error fetching source data', ['error' => $e->getMessage()]);
-                // Use fallback data
-                $sourceDistribution = [
-                    ['source' => 'Website', 'count' => 85],
-                    ['source' => 'Referral', 'count' => 62],
-                    ['source' => 'Social Media', 'count' => 48],
-                    ['source' => 'Phone', 'count' => 35],
-                    ['source' => 'Walk-in', 'count' => 15]
-                ];
-                
-                $sourcePerformance = [
-                    ['source' => 'Website', 'leads' => 85, 'converted' => 28, 'conversion_rate' => 32.9],
-                    ['source' => 'Referral', 'leads' => 62, 'converted' => 22, 'conversion_rate' => 35.5],
-                    ['source' => 'Social Media', 'leads' => 48, 'converted' => 12, 'conversion_rate' => 25.0],
-                    ['source' => 'Phone', 'leads' => 35, 'converted' => 6, 'conversion_rate' => 17.1],
-                    ['source' => 'Walk-in', 'leads' => 15, 'converted' => 2, 'conversion_rate' => 13.3]
-                ];
-            }
-
-            // Get recent conversions from real data
-            $recentConversions = [];
-            try {
-                if (Schema::hasTable('patient_payment_cache')) {
-                    $recentConversions = DB::table('patient_payment_cache as ppc')
-                        ->join('patients as p', 'ppc.patient_id', '=', 'p.id')
-                        ->leftJoin('users as u', 'p.created_by', '=', 'u.id')
-                        ->select(
-                            'p.first_name',
-                            'p.last_name',
-                            'p.source',
-                            'p.created_at as contact_date',
-                            'ppc.created_at as conversion_date',
-                            'ppc.total_amount as value'
-                        )
-                        ->where('ppc.status', 'Paid')
-                        ->whereDate('p.created_at', '>=', $startDate)
-                        ->whereDate('p.created_at', '<=', $endDate)
-                        ->orderBy('ppc.created_at', 'desc')
-                        ->limit(10)
-                        ->get()
-                        ->map(function ($conversion) {
-                            $daysToConvert = $conversion->conversion_date && $conversion->contact_date
-                                ? Carbon::parse($conversion->conversion_date)->diffInDays(Carbon::parse($conversion->contact_date))
-                                : null;
-                            
-                            return [
-                                'patient_name' => $conversion->first_name . ' ' . $conversion->last_name,
-                                'lead_source' => $conversion->source ?: 'Unknown',
-                                'contact_date' => $conversion->contact_date ? Carbon::parse($conversion->contact_date)->format('Y-m-d') : null,
-                                'conversion_date' => $conversion->conversion_date ? Carbon::parse($conversion->conversion_date)->format('Y-m-d') : null,
-                                'days_to_convert' => $daysToConvert,
-                                'value' => $conversion->value ?: 0,
-                                'status' => 'Converted'
-                            ];
-                        })
-                        ->toArray();
-                }
-                
-                // Add some in-progress leads
-                $inProgressLeads = DB::table('patients')
-                    ->whereDate('created_at', '>=', $startDate)
-                    ->whereDate('created_at', '<=', $endDate)
-                    ->whereNotIn('id', function ($query) use ($startDate, $endDate) {
-                        $query->select('ppc.patient_id')
-                            ->from('patient_payment_cache as ppc')
-                            ->where('ppc.status', 'Paid')
-                            ->whereDate('ppc.created_at', '>=', $startDate)
-                            ->whereDate('ppc.created_at', '<=', $endDate);
-                    })
-                    ->limit(3)
-                    ->get()
-                    ->map(function ($patient) {
-                        return [
-                            'patient_name' => $patient->first_name . ' ' . $patient->last_name,
-                            'lead_source' => $patient->source ?: 'Unknown',
-                            'contact_date' => $patient->created_at->format('Y-m-d'),
-                            'conversion_date' => null,
-                            'days_to_convert' => null,
-                            'value' => 0,
-                            'status' => 'In Progress'
-                        ];
-                    })
-                    ->toArray();
-                
-                $recentConversions = array_merge($recentConversions, $inProgressLeads);
-                
-            } catch (\Exception $e) {
-                Log::error('Error fetching recent conversions', ['error' => $e->getMessage()]);
-                // Use fallback data
-                $recentConversions = [
-                    [
-                        'patient_name' => 'Alice Brown',
-                        'lead_source' => 'Website',
-                        'contact_date' => Carbon::today()->subDays(5)->format('Y-m-d'),
-                        'conversion_date' => Carbon::today()->subDays(3)->format('Y-m-d'),
-                        'days_to_convert' => 2,
-                        'value' => 2500,
-                        'status' => 'Converted'
-                    ]
-                ];
-            }
-
-            $data = [
-                'summary' => $summary,
-                'funnel' => $funnel,
-                'trend_data' => $trendData,
-                'source_distribution' => $sourceDistribution,
-                'source_performance' => $sourcePerformance,
-                'recent_conversions' => $recentConversions
-            ];
-
-            return $this->sendResponse($data, Response::HTTP_OK, 'Lead conversion report retrieved successfully');
-
+                        return $group ? $this->percent($group->whereNotNull('paid_at')->count(), $group->count()) : null;
+                    }),
+                ],
+                'source_distribution' => $sources->map(fn ($row) => ['source' => $row['source'], 'count' => $row['leads']]),
+                'source_performance' => $sources,
+                'recent_conversions' => $paid->sortByDesc('paid_at')->take(20)->values()->map(fn ($lead) => [
+                    'patient_name' => $lead->patient_name,
+                    'lead_source' => $lead->source,
+                    'contact_date' => $lead->registered_at,
+                    'conversion_date' => $lead->paid_at,
+                    'days_to_convert' => Carbon::parse($lead->registered_at)->startOfDay()
+                        ->diffInDays(Carbon::parse($lead->paid_at)->startOfDay()),
+                    'value' => (float) $lead->amount,
+                    'status' => 'Converted',
+                ]),
+            ], Response::HTTP_OK, 'Lead conversion report retrieved successfully');
         } catch (\Exception $e) {
-            Log::error('CRM Lead Conversion Report Error: ' . $e->getMessage());
-            return $this->sendResponse(null, Response::HTTP_INTERNAL_SERVER_ERROR, 'Error retrieving lead conversion report');
+            return $this->failed('lead conversion report', $e);
         }
+    }
+
+    /** Patients registered between the two dates, with the first day they paid and the total they have paid. */
+    private function leads(Carbon $start, Carbon $end): Collection
+    {
+        $clinic = ClinicContext::id();
+
+        // One payment or bill can cover several items, so each is taken once before adding up.
+        $cash = DB::table('patient_item_payments as pay')
+            ->join('patient_payment_cache_items as item', 'item.item_payment_id', '=', 'pay.id')
+            ->join('patient_payment_cache as cache', 'cache.id', '=', 'item.payment_cache_id')
+            ->join('patient_check_ins as visit', 'visit.id', '=', 'cache.check_in_id')
+            ->where('pay.clinic_id', $clinic)
+            ->where('pay.amount', '>', 0)
+            ->where('pay.created_at', '>=', $start)
+            ->selectRaw("DISTINCT 'cash' as kind, pay.id, visit.patient_id, pay.amount, pay.created_at");
+
+        $bills = DB::table('patient_item_bill_payments as pay')
+            ->join('patient_payment_cache_items as item', 'item.bill_id', '=', 'pay.bill_id')
+            ->join('patient_payment_cache as cache', 'cache.id', '=', 'item.payment_cache_id')
+            ->join('patient_check_ins as visit', 'visit.id', '=', 'cache.check_in_id')
+            ->where('pay.clinic_id', $clinic)
+            ->where('pay.amount', '>', 0)
+            ->where('pay.created_at', '>=', $start)
+            ->selectRaw("DISTINCT 'bill' as kind, pay.id, visit.patient_id, pay.amount, pay.created_at");
+
+        $payments = DB::query()->fromSub($cash->unionAll($bills), 'payments')
+            ->groupBy('patient_id')
+            ->selectRaw('patient_id, MIN(created_at) as paid_at, SUM(amount) as amount');
+
+        return DB::table('patients as p')
+            ->leftJoin('information_sources as source', 'source.id', '=', 'p.info_source_id')
+            ->leftJoinSub($payments, 'paid', 'paid.patient_id', '=', 'p.id')
+            ->where('p.clinic_id', $clinic)
+            ->whereBetween('p.created_at', [$start, $end])
+            ->selectRaw("p.created_at as registered_at, paid.paid_at, paid.amount,
+                COALESCE(source.name, 'Not recorded') as source,
+                TRIM(CONCAT_WS(' ', p.first_name, p.last_name)) as patient_name,
+                EXISTS (SELECT 1 FROM patient_check_ins v WHERE v.patient_id = p.id) as checked_in")
+            ->get();
+    }
+
+    private function period(Request $request, string $default): array
+    {
+        $days = self::DAYS[$request->date_range] ?? self::DAYS[$default];
+
+        return [Carbon::today()->subDays($days - 1), Carbon::today()->endOfDay()];
+    }
+
+    private function days(Carbon $start, Carbon $end): Collection
+    {
+        return collect(range(0, $start->diffInDays($end)))->map(fn ($i) => $start->copy()->addDays($i));
+    }
+
+    private function percent($part, $whole): float
+    {
+        return $whole > 0 ? round($part / $whole * 100, 1) : 0;
+    }
+
+    private function failed(string $report, \Exception $e)
+    {
+        Log::error("Error retrieving $report", ['error' => $e->getMessage()]);
+
+        return $this->sendError("Error retrieving $report.", Response::HTTP_INTERNAL_SERVER_ERROR);
     }
 }

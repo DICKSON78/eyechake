@@ -55,9 +55,18 @@ class OfficeCalendarContactSubmissionsController extends Controller
             'message' => 'required|string',
         ]);
 
-        $submission = ContactSubmission::create($request->all());
+        $submission = new ContactSubmission($request->only('first_name', 'last_name', 'email', 'phone', 'subject', 'message'));
+        $submission->clinic_id = $this->websiteClinicId($request);
+        $submission->save();
 
         return $this->sendResponse($submission, Response::HTTP_OK, 'Contact submission received successfully. We will get back to you soon.');
     }
-}
 
+    /** The branch the visitor chose, otherwise the main clinic (as for website appointments). */
+    private function websiteClinicId(Request $request): ?int
+    {
+        $chosen = \App\Models\Clinic::where('status', 'Active')->whereKey($request->input('clinic_id'))->value('id');
+
+        return $chosen ?? \App\Models\Clinic::where('status', 'Active')->min('id');
+    }
+}

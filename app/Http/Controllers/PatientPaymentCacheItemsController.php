@@ -71,15 +71,11 @@ class PatientPaymentCacheItemsController extends Controller
             $data->with(['creator.clinic']);
 
             if ($clinic_id) {
-                $data->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $data->where('clinic_id', $clinic_id);
             }
         } else {
             if ($user->clinic_id) {
-                $data->whereHas('creator', function ($query) use ($user) {
-                    $query->where('clinic_id', $user->clinic_id);
-                });
+                $data->where('clinic_id', $user->clinic_id);
             } else {
                 // If user has no clinic_id, return empty result
                 $data->whereRaw('1 = 0');

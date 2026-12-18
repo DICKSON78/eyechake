@@ -31,6 +31,7 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // The keys are only the first clinic's starting account; each clinic keeps its own (see Edit Clinic).
     'macksms' => [
         'api_key' => env('MACKSMS_API_KEY'),
         'secret_key' => env('MACKSMS_SECRET_KEY'),

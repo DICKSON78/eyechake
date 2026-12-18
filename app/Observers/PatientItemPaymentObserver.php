@@ -32,7 +32,7 @@ class PatientItemPaymentObserver
      */
     private function triggerDepartmentUpdates(PatientItemPayment $payment)
     {
-        $clinicId = $payment->creator->clinic_id ?? null;
+        $clinicId = $payment->clinic_id;
         
         // Check if this is a medicine payment
         $hasMedicine = $payment->items()

@@ -31,6 +31,7 @@ import { useFetch, useToast } from "../../hooks";
 import { formatError } from "../../helpers";
 import CreateEvent from "./CreateEvent";
 import EditEvent from "./EditEvent";
+import { canManageClinics } from "../../helpers/activeClinic";
 
 const Calendar = () => {
   const addToast = useToast();
@@ -45,7 +46,7 @@ const Calendar = () => {
     const user = window.user || {};
     const privileges = user.privileges || {};
     const isGranted = (v) => v === true || v === 1 || v === "1" || v === "true" || v === "Yes" || v === "yes";
-    return isGranted(privileges.calendar_edit) || user.role === "Admin" || user.is_admin;
+    return isGranted(privileges.calendar_edit) || canManageClinics(user);
   };
 
   // Calculate date range based on view

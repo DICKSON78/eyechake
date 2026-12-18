@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ConsultationDiagnosis extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $fillable = ['consultation_id', 'disease_id', 'diagnosis_type', 'created_by'];
 

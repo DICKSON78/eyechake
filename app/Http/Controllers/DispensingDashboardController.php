@@ -44,7 +44,7 @@ class DispensingDashboardController extends Controller
             ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
             ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->where('users.clinic_id', $clinic_id);
+                $query->where('patient_payment_cache.clinic_id', $clinic_id);
             })
             ->where('consultation_types.name', 'Pharmacy')
             ->where('patient_payment_cache_items.status', 'Served')
@@ -58,7 +58,7 @@ class DispensingDashboardController extends Controller
             ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
             ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->where('users.clinic_id', $clinic_id);
+                $query->where('patient_payment_cache.clinic_id', $clinic_id);
             })
             ->where('consultation_types.name', 'Pharmacy')
             ->whereIn('patient_payment_cache_items.status', ['Paid', 'Billed'])
@@ -73,7 +73,7 @@ class DispensingDashboardController extends Controller
             ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
             ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->where('users.clinic_id', $clinic_id);
+                $query->where('patient_payment_cache.clinic_id', $clinic_id);
             })
             ->where('consultation_types.name', 'Pharmacy')
             ->where('patient_payment_cache_items.status', 'Served')
@@ -86,7 +86,7 @@ class DispensingDashboardController extends Controller
             ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
             ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->where('users.clinic_id', $clinic_id);
+                $query->where('patient_payment_cache.clinic_id', $clinic_id);
             })
             ->where('consultation_types.name', 'Pharmacy')
             ->where('patient_payment_cache_items.status', 'Served')
@@ -98,7 +98,7 @@ class DispensingDashboardController extends Controller
             ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
             ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->where('users.clinic_id', $clinic_id);
+                $query->where('patient_payment_cache.clinic_id', $clinic_id);
             })
             ->where('consultation_types.name', 'Pharmacy')
             ->where('patient_payment_cache_items.status', 'Served')

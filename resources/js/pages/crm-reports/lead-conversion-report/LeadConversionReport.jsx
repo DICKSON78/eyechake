@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Card,
@@ -35,7 +35,7 @@ import {
   Source as SourceIcon
 } from '@mui/icons-material';
 import InfoCard from '../../dashboard/InfoCard';
-import { useFetch, useToast } from '../../../hooks';
+import { useFetch } from '../../../hooks';
 import { numberFormat, formatDate } from '../../../helpers';
 import ChartWrapper from '../../../components/ChartWrapper';
 import Page from '../../../components/Page';
@@ -49,33 +49,18 @@ import {
   deepOrange
 } from '@mui/material/colors';
 
+const RANGES = { '7days': 'Last 7 Days', '30days': 'Last 30 Days', '90days': 'Last 90 Days' };
+
 const LeadConversionReport = () => {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [data, setData] = useState(null);
   const [dateRange, setDateRange] = useState('30days');
-  const addToast = useToast();
 
-  const { data: conversionData, loading: conversionLoading } = useFetch(
+  const { data: response, loading, error } = useFetch(
     '/api/crm-reports/lead-conversion-report',
-    { date_range: dateRange },
-    true
+    { date_range: dateRange }
   );
+  const data = response?.data;
 
-  useEffect(() => {
-    if (conversionData) {
-      console.log('Lead Conversion Data:', conversionData);
-      // Backend returns: {message, data: {...}} - we need the nested data
-      if (conversionData.data) {
-        setData(conversionData.data);
-      } else {
-        setData(conversionData);
-      }
-      setLoading(false);
-    }
-  }, [conversionData]);
-
-  if (loading || conversionLoading) {
+  if (loading || (!data && !error)) {
     return (
       <Page title='Lead Conversion Report'>
         <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -115,6 +100,8 @@ const LeadConversionReport = () => {
       title: {
         text: 'Conversion Rate (%)'
       },
+      min: 0,
+      max: 100,
       labels: { formatter: (val) => numberFormat(val) }
     },
     stroke: {
@@ -153,12 +140,10 @@ const LeadConversionReport = () => {
       }
     },
     xaxis: {
-      categories: ['Total Leads', 'Contacted', 'Interested', 'Converted', 'Closed Sales'],
+      categories: data.funnel.map((step) => step.stage),
       labels: { style: { fontSize: '11px' } }
     },
-    yaxis: {
-      labels: { formatter: (val) => numberFormat(val) }
-    },
+    legend: { show: false },
     colors: ['#e3f2fd', '#bbdefb', '#90caf9', '#64b5f6', '#42a5f5'],
     grid: { show: true, borderColor: '#f0f0f0' },
     tooltip: { theme: "dark" },
@@ -168,13 +153,7 @@ const LeadConversionReport = () => {
   const funnelSeries = [
     {
       name: 'Lead Funnel',
-      data: [
-        data?.funnel?.total_leads || 0,
-        data?.funnel?.contacted_leads || 0,
-        data?.funnel?.interested_leads || 0,
-        data?.funnel?.converted_leads || 0,
-        data?.funnel?.closed_sales || 0
-      ]
+      data: data.funnel.map((step) => step.count)
     }
   ];
 
@@ -186,7 +165,7 @@ const LeadConversionReport = () => {
       toolbar: { show: false }
     },
     labels: data?.source_distribution?.map(s => s.source) || [],
-    colors: ['#ff6384', '#36a2eb', '#ffce56', '#4bc0c0', '#9966ff'],
+    colors: ['#ff6384', '#36a2eb', '#ffce56', '#4bc0c0', '#9966ff', '#ff9f40', '#8bc34a', '#795548', '#607d8b', '#e91e63'],
     plotOptions: {
       pie: {
         donut: { size: '60%' },
@@ -229,18 +208,12 @@ const LeadConversionReport = () => {
                 Lead Conversion Report
               </Typography>
               <Typography variant="body1" sx={{ opacity: 0.9, maxWidth: 600 }}>
-                Track lead funnel, conversion rates, and source performance with detailed conversion metrics and analytics
+                Patients registered in the period, and how many of them have paid
               </Typography>
               <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mt: 2 }}>
                 <Chip
-                  label="30-Day Analysis"
+                  label={RANGES[dateRange]}
                   color="success"
-                  size="small"
-                  sx={{ fontWeight: 'bold' }}
-                />
-                <Chip
-                  label="Real-time Data"
-                  color="info"
                   size="small"
                   sx={{ fontWeight: 'bold' }}
                 />
@@ -446,8 +419,8 @@ const LeadConversionReport = () => {
                   <TableRow>
                     <TableCell><strong>Patient Name</strong></TableCell>
                     <TableCell><strong>Lead Source</strong></TableCell>
-                    <TableCell><strong>Contact Date</strong></TableCell>
-                    <TableCell><strong>Conversion Date</strong></TableCell>
+                    <TableCell><strong>Registered</strong></TableCell>
+                    <TableCell><strong>First Payment</strong></TableCell>
                     <TableCell align="right"><strong>Days to Convert</strong></TableCell>
                     <TableCell align="right"><strong>Value</strong></TableCell>
                     <TableCell><strong>Status</strong></TableCell>

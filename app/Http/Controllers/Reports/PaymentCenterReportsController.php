@@ -56,12 +56,8 @@ class PaymentCenterReportsController extends Controller
         // so pagination+union stays stable for non-admins as well.
         $effective_clinic_id = $clinic_id; // apply clinic scoping only when provided
         if ($effective_clinic_id) {
-            $item_payments->whereIn('patient_item_payments.created_by', function($q) use ($effective_clinic_id) {
-                $q->select('id')->from('users')->where('clinic_id', $effective_clinic_id);
-            });
-            $bill_payments->whereIn('patient_item_bill_payments.created_by', function($q) use ($effective_clinic_id) {
-                $q->select('id')->from('users')->where('clinic_id', $effective_clinic_id);
-            });
+            $item_payments->where('patient_item_payments.clinic_id', $effective_clinic_id);
+            $bill_payments->where('patient_item_bill_payments.clinic_id', $effective_clinic_id);
         }
 
         if ($payment_channel_id) {
@@ -151,9 +147,7 @@ class PaymentCenterReportsController extends Controller
         // Mirror financial-management behavior: admins can scope by clinic_id; cashiers are scoped to their clinic
         $effective_clinic_id = $user->is_admin ? $clinic_id : $user->clinic_id;
         if ($effective_clinic_id) {
-            $data->whereIn('expense_payments.created_by', function($q) use ($effective_clinic_id) {
-                $q->select('id')->from('users')->where('clinic_id', $effective_clinic_id);
-            });
+            $data->where('expense_payments.clinic_id', $effective_clinic_id);
         } elseif (!$user->is_admin) {
             $data->where('expense_payments.created_by', $user->id);
         }

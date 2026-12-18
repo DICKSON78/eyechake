@@ -137,9 +137,7 @@ class NotificationsController extends Controller
         try {
             $query = PatientPaymentCache::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($creatorQuery) use ($clinic_id) {
-                        $creatorQuery->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->where(function ($cacheQuery) {
                     $cacheQuery->whereHas('consultation', function ($consultationQuery) {
@@ -170,9 +168,7 @@ class NotificationsController extends Controller
             // Count patients routed to cashier with cash-type items (match cashier queue rules)
             $query = PatientPaymentCache::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('items', function ($query) {
                     $query->whereIn('status', ['Pending', 'Billed', 'Served'])
@@ -198,9 +194,7 @@ class NotificationsController extends Controller
             // Count patients with pending credit items
             $query = PatientPaymentCache::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('items', function ($query) {
                     $query->where('status', 'Pending')
@@ -225,9 +219,7 @@ class NotificationsController extends Controller
             // Match Pending list in Consultation Room: only paid consultation items that require consultation
             $query = Consultation::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Pending')
                 ->whereHas('payment_cache_item', function ($q) {
@@ -253,9 +245,7 @@ class NotificationsController extends Controller
             // Count consultations sent to optician
             $query = Consultation::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                     ->where('require_glass', 'Yes')
                     ->where(function ($q) {
@@ -290,9 +280,7 @@ class NotificationsController extends Controller
             // Count patients with Glass consultation type
             $query = PatientPaymentCache::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('items', function ($query) {
                     $query->whereHas('consultation_type', function ($q) {
@@ -321,7 +309,7 @@ class NotificationsController extends Controller
                 ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->where('users.clinic_id', $clinic_id);
+                    $q->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('consultation_types.name', 'Pharmacy')
                 ->whereIn('patient_payment_cache_items.status', ['Paid', 'Billed'])
@@ -345,7 +333,7 @@ class NotificationsController extends Controller
                 ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->where('users.clinic_id', $clinic_id);
+                    $q->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('consultation_types.name', 'Procedure')
                 ->whereIn('patient_payment_cache_items.status', ['Pending', 'Paid', 'Billed'])
@@ -370,7 +358,7 @@ class NotificationsController extends Controller
                 ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->where('users.clinic_id', $clinic_id);
+                    $q->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->whereNotIn('consultation_types.name', ['Pharmacy', 'Procedure', 'Glass'])
                 ->whereIn('patient_payment_cache_items.status', ['Paid', 'Billed'])
@@ -391,9 +379,7 @@ class NotificationsController extends Controller
             // Count consultations with patient_to_return = 'Yes'
             $query = Consultation::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Consulted')
                 ->where('patient_to_return', 'Yes')
@@ -417,7 +403,7 @@ class NotificationsController extends Controller
                 ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->where('users.clinic_id', $clinic_id);
+                    $q->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('consultation_types.name', 'Glass')
                 ->whereIn('patient_payment_cache_items.status', ['Paid', 'Billed'])
@@ -438,9 +424,7 @@ class NotificationsController extends Controller
             // Count VIP patients registered today who haven't checked in
             $query = Patient::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->where(function ($q) {
                     $q->where('is_vip', 'Yes')
@@ -468,9 +452,7 @@ class NotificationsController extends Controller
             // Count patients with Glass consultation type today
             $query = PatientPaymentCache::query()
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('items', function ($query) {
                     $query->whereHas('consultation_type', function ($q) {
@@ -502,9 +484,7 @@ class NotificationsController extends Controller
                     $q->whereHas('patient.check_ins', function ($subQuery) use ($clinic_id) {
                         $subQuery->whereHas('payment_cache', function ($pcQuery) use ($clinic_id) {
                             $pcQuery->whereHas('items', function ($itemQuery) use ($clinic_id) {
-                                $itemQuery->whereHas('creator', function ($userQuery) use ($clinic_id) {
-                                    $userQuery->where('clinic_id', $clinic_id);
-                                });
+                                $itemQuery->where('clinic_id', $clinic_id);
                             });
                         });
                     });
@@ -585,12 +565,7 @@ class NotificationsController extends Controller
 
         // Patients to return based on view period
         try {
-            $data['patients_to_return'] = Consultation::whereHas('creator', function ($query) use ($user) {
-                if (!$user->is_admin && $user->clinic_id) {
-                    $query->where('clinic_id', $user->clinic_id);
-                }
-            })
-                ->where('status', 'Consulted')
+            $data['patients_to_return'] = Consultation::where('status', 'Consulted')
                 ->where('patient_to_return', 'Yes')
                 ->whereNotNull('to_return_date')
                 ->whereBetween('to_return_date', [$start_date->format('Y-m-d'), $end_date->format('Y-m-d')])

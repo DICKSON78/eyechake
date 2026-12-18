@@ -2,6 +2,7 @@
 
 namespace App\Models\Marketing;
 
+use App\Models\Concerns\BelongsToClinic;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class DailyActivity extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $fillable = [
         'activity_date', 'description', 'created_by', 'status', 'cancelled_at', 'cancelled_by',

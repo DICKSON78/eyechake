@@ -76,9 +76,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['total_patients'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return Patient::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -89,9 +87,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['new_patients'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return Patient::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -102,9 +98,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['patient_visits'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return (int) (PatientCheckIn::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -118,9 +112,7 @@ class ReceptionDashboardController extends Controller
                 ->whereIn('status', ['waiting', 'in_treatment'])
                 ->when($clinic_id, function ($query) use ($clinic_id) {
                     $query->whereHas('patient.check_ins', function ($q) use ($clinic_id) {
-                        $q->whereHas('payment_cache.items.creator', function ($userQuery) use ($clinic_id) {
-                            $userQuery->where('clinic_id', $clinic_id);
-                        });
+                        $q->where('clinic_id', $clinic_id);
                     });
                 })
                 ->count();
@@ -130,9 +122,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['vip_patients'] = $this->safe(function () use ($clinic_id) {
             return Patient::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where(function ($q) {
                     $q->where('is_vip', 'Yes')
@@ -150,9 +140,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['patients_to_return'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return \App\Models\Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Consulted')
                 ->where('patient_to_return', 'Yes')
@@ -166,9 +154,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['spectacle_patients'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return PatientPaymentCacheItem::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('consultation_type', function ($query) {
                     $query->where('name', 'Glass');
@@ -182,9 +168,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['clients_sent_to_doctor'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return \App\Models\Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('payment_cache_item.creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereIn('status', ['Pending', 'In Progress', 'Consulting'])
                 ->whereDate('created_at', '>=', $start_date)
@@ -196,9 +180,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['clients_waiting_for_dispensing'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return \App\Models\Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('payment_cache_item.creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereNotNull('sent_to_optician_at')
                 ->whereNull('optician_completed_at')
@@ -211,9 +193,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['clients_already_served'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return \App\Models\Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('payment_cache_item.creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereNotNull('optician_completed_at')
                 ->whereDate('created_at', '>=', $start_date)
@@ -225,9 +205,7 @@ class ReceptionDashboardController extends Controller
         $data['summary']['completed_patients'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return PatientCheckIn::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -240,52 +218,51 @@ class ReceptionDashboardController extends Controller
             return \App\Models\Message::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
                     // Filter messages via patient -> creator -> clinic
-                    $query->whereHas('patient.creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
                 ->count();
         }, 0);
 
-        // Statistics for charts - Fixed format for ApexCharts
-        $data['statistics']['patients_by_gender'] = [
-            ['gender' => 'Male', 'patients' => max(1, round($data['summary']['total_patients'] * 0.45))],
-            ['gender' => 'Female', 'patients' => max(1, round($data['summary']['total_patients'] * 0.55))],
-        ];
+        // Charts. Every figure is counted, never estimated: an empty clinic shows empty charts.
+        $data['statistics']['patients_by_gender'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
+            return Patient::query()
+                ->where('clinic_id', $clinic_id)
+                ->whereDate('created_at', '>=', $start_date)
+                ->whereDate('created_at', '<=', $end_date)
+                ->whereNotNull('gender')
+                ->groupBy('gender')
+                ->orderBy('gender', 'desc') // Male first, to match the chart colours
+                ->selectRaw('gender, COUNT(*) as patients')
+                ->get()
+                ->map(fn ($row) => ['gender' => $row->gender, 'patients' => (int) $row->patients])
+                ->all();
+        }, []);
 
-        // VIP patients by status
-        $data['statistics']['vip_patients_by_status'] = [
-            ['status' => 'Active', 'patients' => max(1, round($data['summary']['vip_patients'] * 0.7))],
-            ['status' => 'Inactive', 'patients' => max(1, round($data['summary']['vip_patients'] * 0.3))],
-        ];
+        $data['statistics']['waiting_patients_by_department'] = $this->safe(function () use ($clinic_id) {
+            return \App\Models\PatientWaitingTime::query()
+                ->where('clinic_id', $clinic_id)
+                ->whereIn('status', ['waiting', 'in_treatment'])
+                ->groupBy('current_department')
+                ->selectRaw("COALESCE(current_department, 'Reception') as department, COUNT(*) as patients")
+                ->get()
+                ->map(fn ($row) => ['department' => $row->department, 'patients' => (int) $row->patients])
+                ->all();
+        }, []);
 
-        // Waiting patients by department
-        $data['statistics']['waiting_patients_by_department'] = [
-            ['department' => 'General', 'patients' => max(1, round($data['summary']['waiting_patients'] * 0.5))],
-            ['department' => 'Specialist', 'patients' => max(1, round($data['summary']['waiting_patients'] * 0.3))],
-            ['department' => 'Emergency', 'patients' => max(1, round($data['summary']['waiting_patients'] * 0.2))],
-        ];
-
-        // Patients to return by date (next 7 days) - approximation
         $patientsToReturnByDate = [];
         for ($i = 0; $i < 7; $i++) {
             $date = Carbon::now()->addDays($i)->format('Y-m-d');
-            $count = $this->safe(function () use ($clinic_id) {
-                return Patient::query()
-                    ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
-                    })
-                    ->whereDate('created_at', '>=', Carbon::now()->subDays(30))
-                    ->count();
-            }, 0);
-            
             $patientsToReturnByDate[] = [
                 'date' => Carbon::parse($date)->format('M d'),
-                'patients' => max(1, round($count / 7)) // Distribute across 7 days
+                'patients' => $this->safe(function () use ($clinic_id, $date) {
+                    return \App\Models\Consultation::query()
+                        ->where('clinic_id', $clinic_id)
+                        ->where('patient_to_return', 'Yes')
+                        ->whereDate('to_return_date', $date)
+                        ->count();
+                }, 0),
             ];
         }
         $data['statistics']['patients_to_return_by_date'] = $patientsToReturnByDate;
@@ -297,9 +274,7 @@ class ReceptionDashboardController extends Controller
             $count = $this->safe(function () use ($clinic_id, $date) {
                 return Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', $date)
                     ->count();
@@ -341,9 +316,7 @@ class ReceptionDashboardController extends Controller
             $newPatients = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
                 return Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)
@@ -354,9 +327,7 @@ class ReceptionDashboardController extends Controller
             $returnPatients = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
                 return Consultation::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('status', 'Consulted')
                     ->where('patient_to_return', 'Yes')

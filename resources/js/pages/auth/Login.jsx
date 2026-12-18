@@ -21,6 +21,7 @@ import TextField from "../../components/TextField";
 import { usePost } from "../../hooks";
 import { formatError } from "../../helpers";
 import { getDefaultRoute } from "../../helpers/privileges";
+import { clearActiveClinic } from "../../helpers/activeClinic";
 
 const LogIn = () => {
   const navigate = useNavigate();
@@ -52,6 +53,7 @@ const LogIn = () => {
       window.sessionStorage.removeItem('redirecting_to_login');
       
       window.user = data.data.user;
+      clearActiveClinic();
       window.localStorage.removeItem("token");
       window.localStorage.setItem("token", data.data.token);
 

@@ -1,3 +1,5 @@
+import { canManageClinics } from "./activeClinic";
+
 /**
  * Privilege checking utilities
  */
@@ -104,6 +106,10 @@ const ROLE_FALLBACK_PRIVILEGES = {
   Client: [],
 };
 
+// "Sales Manager" and "SalesManager" are the same role.
+const rolePrivileges = (user) =>
+  ROLE_FALLBACK_PRIVILEGES[(user?.role || "").toString().replace(/\s+/g, "")] || [];
+
 const normalizePrivilegePayload = (payload) => {
   if (!payload) return {};
 
@@ -159,9 +165,7 @@ const getNormalizedPrivileges = (user) => {
   const hasAnyExplicitPrivilege = Object.keys(normalized).length > 0;
 
   if (!hasAnyExplicitPrivilege) {
-    const roleKey = (user?.role || "").toString().trim().toLowerCase();
-    const fallbackPrivileges = ROLE_FALLBACK_PRIVILEGES[roleKey] || [];
-    fallbackPrivileges.forEach((privilege) => {
+    rolePrivileges(user).forEach((privilege) => {
       normalized[privilege] = true;
     });
   }
@@ -174,7 +178,7 @@ export const hasPrivilege = (user, privilegeKey) => {
     return false;
   }
   
-  if (isAdmin(user)) {
+  if (isAdmin(user) || canManageClinics(user)) {
     return true;
   }
   
@@ -193,19 +197,13 @@ export const hasPrivilege = (user, privilegeKey) => {
     }
   }
   
-  if (!granted) {
-    const roleKey = (user?.role || "").toString().trim().toLowerCase();
-    const fallbackPrivileges = ROLE_FALLBACK_PRIVILEGES[roleKey] || [];
-    granted = fallbackPrivileges.includes(privilegeKey);
-  }
-  
   return granted;
 };
 
 export const hasReportAccess = (user, parentPrivilege, reportPrivilege) => {
   if (!user) return false;
   
-  if (isAdmin(user)) {
+  if (isAdmin(user) || canManageClinics(user)) {
     return true;
   }
   

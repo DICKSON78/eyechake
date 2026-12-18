@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # EyeChake Deployment Script
-# This script deploys the application to VPS
+# Deploys the application to a Namecheap VPS (MySQL also lives on that server)
 
 echo "🚀 Starting EyeChake Deployment..."
 
@@ -39,9 +39,7 @@ php artisan view:clear
 echo "🗄️ Running database migrations..."
 php artisan migrate --force
 
-# Seed database (if needed)
-echo "🌱 Seeding database..."
-php artisan db:seed --class=ComprehensiveSystemDataSeeder --force
+# Seeders are intentionally NOT run: they overwrite users and privileges.
 
 # Optimize application
 echo "⚡ Optimizing application..."
@@ -59,12 +57,12 @@ sudo chmod -R 777 $APP_DIR/bootstrap/cache
 # Restart services
 echo "🔄 Restarting services..."
 sudo systemctl restart nginx
-sudo systemctl restart php8.1-fpm
-sudo systemctl restart supervisor
+sudo systemctl restart php8.3-fpm || sudo systemctl restart php8.1-fpm || true
+sudo systemctl restart supervisor || true
 
 # Check if application is running
 echo "🔍 Checking application status..."
-if curl -f http://localhost:8074 > /dev/null 2>&1; then
+if curl -f http://localhost/api/health > /dev/null 2>&1; then
     echo "✅ Application is running successfully!"
 else
     echo "❌ Application is not responding. Please check logs."
@@ -72,5 +70,5 @@ else
 fi
 
 echo "🎉 Deployment completed successfully!"
-echo "📊 Application URL: http://your-domain.com:8074"
+echo "📊 Application URL: https://sikafeyecare.com"
 echo "📋 Backup location: $BACKUP_DIR/backup_$DATE"

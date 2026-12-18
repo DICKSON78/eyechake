@@ -41,9 +41,7 @@ class CommunicationAnalyticsController extends Controller
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($q2) use ($clinic_id) {
-                        $q2->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 });
 
             $communications = $communicationsQuery->get();

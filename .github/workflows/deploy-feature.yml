@@ -8,28 +8,30 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy to VPS via SSH
+      - name: Deploy to Namecheap VPS via SSH
         uses: appleboy/ssh-action@master
         with:
-          host: 62.171.159.62
-          username: root
-          password: ${{ secrets.SERVER_PASSWORD }}
+          host: ${{ secrets.NAMECHEAP_HOST }}
+          username: ${{ secrets.NAMECHEAP_USERNAME }}
+          key: ${{ secrets.NAMECHEAP_SSH_KEY }}
+          port: 22
           script: |
-            cd /root/eyechake
+            cd ~/eyechake
 
             # Switch to feature branch
             git checkout feature/security-rbac-improvements
             git pull origin feature/security-rbac-improvements
 
-            # Use test environment
-            cp .env.local .env
+            # Keep the server's .env (Namecheap DB credentials); only create it if missing
+            test -f .env || cp .env.server .env
 
             # Install/update dependencies
             composer install --no-dev --optimize-autoloader
-            npm install --legacy-peer-deps --production
+            npm ci --legacy-peer-deps
             npm run build
 
-            # Database operations (handled by Docker entrypoint)
+            # Database migrations
+            php artisan migrate --force
 
             # Clear caches
             php artisan cache:clear
@@ -38,21 +40,14 @@ jobs:
             php artisan view:clear
 
             # Set permissions
-            chown -R www-data:www-data /var/www
-            chmod -R 755 /var/www
-            chmod -R 777 /var/www/storage
-            chmod -R 777 /var/www/bootstrap/cache
+            chown -R www-data:www-data storage bootstrap/cache
+            chmod -R 775 storage bootstrap/cache
 
-            # Restart services
-            docker compose build --no-cache
-            docker compose up -d
-
-            # Wait for container to be ready
-            sleep 20
-
-            # Run seeder if needed
-            docker exec eyechake_app php artisan db:seed --class=ProductionSeedDataSeeder --force || echo "Seeding skipped or failed"
+            # Restart Laravel background services
+            php artisan queue:restart
+            sudo supervisorctl restart eyechake-queue:* || true
+            sudo systemctl reload nginx || true
 
             echo "✅ Feature branch deployed to test server!"
-            echo "🌐 Test at: http://62.171.159.62:8074"
+            echo "🌐 Test at: https://sikafeyecare.com"
             echo "🔧 Branch: feature/security-rbac-improvements"

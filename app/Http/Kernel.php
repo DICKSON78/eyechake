@@ -50,8 +50,29 @@ class Kernel extends HttpKernel
         'api' => [
             \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
             'throttle:api',
+            \App\Http\Middleware\ResolveClinic::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
+    ];
+
+    /**
+     * The order in which middleware must run. This is the framework default with ResolveClinic
+     * added: it needs the signed-in user, so it has to come after authentication.
+     *
+     * @var string[]
+     */
+    protected $middlewarePriority = [
+        \Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests::class,
+        \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+        \Illuminate\Routing\Middleware\ThrottleRequests::class,
+        \Illuminate\Routing\Middleware\ThrottleRequestsWithRedis::class,
+        \Illuminate\Contracts\Session\Middleware\AuthenticatesSessions::class,
+        \App\Http\Middleware\ResolveClinic::class,
+        \Illuminate\Routing\Middleware\SubstituteBindings::class,
+        \Illuminate\Auth\Middleware\Authorize::class,
     ];
 
     /**
@@ -77,6 +98,8 @@ class Kernel extends HttpKernel
         'CheckRole' => \App\Http\Middleware\CheckRole::class,
         'CheckPrivilege' => \App\Http\Middleware\CheckPrivilege::class,
         'privilege' => \App\Http\Middleware\CheckPrivilege::class,
+        'role' => \App\Http\Middleware\CheckRole::class,
+        'clinics.manage' => \App\Http\Middleware\EnsureCanManageClinics::class,
         'SanitizeInput' => \App\Http\Middleware\SanitizeInput::class,
         'SecurityHeaders' => \App\Http\Middleware\SecurityHeaders::class,
     ];

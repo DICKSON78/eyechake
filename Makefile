@@ -1,88 +1,69 @@
-.PHONY: help build up down restart logs shell clean install migrate fresh test
+.PHONY: help install dev serve build migrate fresh seed test queue websockets cache-clear optimize db-backup check
 
-# Default target
+APP_ENV_FILE ?= .env
+
 help:
-	@echo "Eyechake Docker Management"
+	@echo "EyeChake - Laravel management commands (no Docker)"
 	@echo ""
-	@echo "Available commands:"
-	@echo "  make build       - Build all Docker images"
-	@echo "  make up          - Start all containers"
-	@echo "  make down        - Stop all containers"
-	@echo "  make restart     - Restart all containers"
-	@echo "  make logs        - View logs from all containers"
-	@echo "  make shell       - Access app container shell"
-	@echo "  make clean       - Remove all containers and volumes"
-	@echo "  make install     - Install/update dependencies"
-	@echo "  make migrate     - Run database migrations"
-	@echo "  make fresh       - Fresh install (reset database)"
-	@echo "  make test        - Run tests"
-	@echo "  make frontend    - Build frontend assets"
-	@echo "  make dev         - Start development environment"
-	@echo "  make health      - Check service health"
+	@echo "  make install      - Install PHP and JS dependencies, generate app key"
+	@echo "  make dev          - Start Vite dev server (hot reload)"
+	@echo "  make serve        - Start Laravel development server (http://localhost:8000)"
+	@echo "  make build        - Build production frontend assets"
+	@echo "  make migrate      - Run database migrations"
+	@echo "  make fresh        - Reset database and seed (DESTRUCTIVE)"
+	@echo "  make seed         - Run database seeders"
+	@echo "  make test         - Run PHPUnit tests"
+	@echo "  make queue        - Start queue worker"
+	@echo "  make websockets   - Start Laravel Websockets server"
+	@echo "  make cache-clear  - Clear config/route/view/cache"
+	@echo "  make optimize     - Cache config/routes/views for production"
+	@echo "  make db-backup    - Dump database using credentials from $(APP_ENV_FILE)"
+	@echo "  make check        - Check environment and routes"
 
-# Build Docker images
-build:
-	docker-compose build --no-cache
-
-# Start containers
-up:
-	docker-compose up -d
-	@echo "Waiting for services to be healthy..."
-	@sleep 5
-	@make health
-
-# Stop containers
-down:
-	docker-compose down
-
-# Restart containers
-restart:
-	docker-compose restart
-
-# View logs
-logs:
-	docker-compose logs -f
-
-# Access app shell
-shell:
-	docker-compose exec app bash
-
-# Clean everything
-clean:
-	docker-compose down -v
-	docker system prune -f
-
-# Install dependencies
 install:
-	docker-compose exec app composer install --optimize-autoloader
-	docker-compose exec app npm ci --legacy-peer-deps
+	composer install
+	npm install
+	@test -f .env || cp .env.example .env
+	php artisan key:generate
 
-# Run migrations
-migrate:
-	docker-compose exec app php artisan migrate --force
-
-# Fresh installation
-fresh:
-	docker-compose exec app php artisan migrate:fresh --seed --force
-
-# Run tests
-test:
-	docker-compose exec app php artisan test
-
-# Build frontend assets
-frontend:
-	docker-compose --profile build up frontend
-	docker-compose --profile build down
-
-# Start development environment with hot reload
 dev:
-	docker-compose --profile development up -d
+	npm run dev
 
-# Check health of services
-health:
-	@echo "Checking service health..."
-	@docker-compose ps
-	@echo ""
-	@docker-compose exec app php artisan --version || echo "App: Not Ready"
-	@docker-compose exec db mysqladmin ping -h localhost -u root -prootpassword || echo "DB: Not Ready"
-	@docker-compose exec redis redis-cli ping || echo "Redis: Not Ready"
+serve:
+	php artisan serve
+
+build:
+	npm run build
+
+migrate:
+	php artisan migrate
+
+fresh:
+	php artisan migrate:fresh --seed
+
+seed:
+	php artisan db:seed
+
+test:
+	php artisan test
+
+queue:
+	php artisan queue:work --tries=3 --timeout=60
+
+websockets:
+	php artisan websockets:serve
+
+cache-clear:
+	php artisan optimize:clear
+
+optimize:
+	php artisan config:cache
+	php artisan route:cache
+	php artisan view:cache
+
+db-backup:
+	@bash backup_sikaf.sh
+
+check:
+	php artisan --version
+	php artisan route:list --path=api

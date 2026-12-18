@@ -86,7 +86,7 @@ class MarketingDashboardController extends Controller
                 select da.status, count(da.id) as activities 
                 from daily_activities as da 
                 inner join users as u on da.created_by = u.id 
-                where u.clinic_id = ? and (da.activity_date between ? and ?) 
+                where da.clinic_id = ? and (da.activity_date between ? and ?) 
                 group by da.status
             ', [$clinic_id, $start_date, $end_date]);
 
@@ -95,7 +95,7 @@ class MarketingDashboardController extends Controller
                 select id.status, count(id.id) as ideas 
                 from ideas as id 
                 inner join users as u on id.created_by = u.id 
-                where u.clinic_id = ? and (date(id.created_at) between ? and ?) 
+                where id.clinic_id = ? and (date(id.created_at) between ? and ?) 
                 group by id.status
             ', [$clinic_id, $start_date, $end_date]);
 
@@ -104,7 +104,7 @@ class MarketingDashboardController extends Controller
                 select ev.status, count(ev.id) as programmes 
                 from events as ev 
                 inner join users as u on ev.created_by = u.id 
-                where u.clinic_id = ? and ev.event_type = ? and (ev.event_date between ? and ?) 
+                where ev.clinic_id = ? and ev.event_type = ? and (ev.event_date between ? and ?) 
                 group by ev.status
             ', [$clinic_id, 'Outreach Programme', $start_date, $end_date]);
 
@@ -113,7 +113,7 @@ class MarketingDashboardController extends Controller
                 select cl.communication_type, count(cl.id) as logs 
                 from communication_logs as cl 
                 inner join users as u on cl.created_by = u.id 
-                where u.clinic_id = ? and (date(cl.created_at) between ? and ?) 
+                where cl.clinic_id = ? and (date(cl.created_at) between ? and ?) 
                 group by cl.communication_type
             ', [$clinic_id, $start_date, $end_date]);
 
@@ -122,7 +122,7 @@ class MarketingDashboardController extends Controller
                 select ms.status, count(ms.id) as strategies 
                 from marketing_strategies as ms 
                 inner join users as u on ms.created_by = u.id 
-                where u.clinic_id = ? and (date(ms.created_at) between ? and ?) 
+                where ms.clinic_id = ? and (date(ms.created_at) between ? and ?) 
                 group by ms.status
             ', [$clinic_id, $start_date, $end_date]);
 
@@ -131,7 +131,7 @@ class MarketingDashboardController extends Controller
                 select rp.status, count(rp.id) as plans 
                 from research_plans as rp 
                 inner join users as u on rp.created_by = u.id 
-                where u.clinic_id = ? and (date(rp.created_at) between ? and ?) 
+                where rp.clinic_id = ? and (date(rp.created_at) between ? and ?) 
                 group by rp.status
             ', [$clinic_id, $start_date, $end_date]);
             
@@ -144,7 +144,7 @@ class MarketingDashboardController extends Controller
                 inner join patient_check_ins as pci on p.id = pci.patient_id
                 inner join users as u on pci.created_by = u.id
                 left join information_sources as infos on p.info_source_id = infos.id
-                where u.clinic_id = ? 
+                where pci.clinic_id = ? 
                 and (date(pci.created_at) between ? and ?)
                 group by p.info_source_id, infos.name
                 order by patient_count desc
@@ -152,27 +152,21 @@ class MarketingDashboardController extends Controller
 
             // Recent lists
             $data['lists']['daily_activities'] = DailyActivity::with('creator')
-                ->whereHas('creator', function($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                })
+                ->where('clinic_id', $clinic_id)
                 ->whereBetween('activity_date', [$start_date, $end_date])
                 ->orderBy('activity_date', 'desc')
                 ->limit(5)
                 ->get();
 
             $data['lists']['recent_ideas'] = Idea::with('creator')
-                ->whereHas('creator', function($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                })
+                ->where('clinic_id', $clinic_id)
                 ->whereBetween(DB::raw('date(created_at)'), [$start_date, $end_date])
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
                 ->get();
 
             $data['lists']['upcoming_events'] = Event::with('creator')
-                ->whereHas('creator', function($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                })
+                ->where('clinic_id', $clinic_id)
                 ->where('event_type', 'Outreach Programme')
                 ->where('event_date', '>=', $today)
                 ->orderBy('event_date', 'asc')
@@ -180,9 +174,7 @@ class MarketingDashboardController extends Controller
                 ->get();
 
             $data['lists']['recent_communications'] = CommunicationLog::with('creator')
-                ->whereHas('creator', function($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                })
+                ->where('clinic_id', $clinic_id)
                 ->whereBetween(DB::raw('date(created_at)'), [$start_date, $end_date])
                 ->orderBy('created_at', 'desc')
                 ->limit(5)
@@ -343,8 +335,7 @@ class MarketingDashboardController extends Controller
         $query = DB::table($table);
         
         if ($clinic_id) {
-            $query->join('users', $table . '.created_by', '=', 'users.id')
-                  ->where('users.clinic_id', $clinic_id);
+            $query->where('clinic_id', $clinic_id);
         }
         
         $query->whereDate($date_column, '>=', $start_date)
@@ -369,9 +360,7 @@ class MarketingDashboardController extends Controller
             // New clients: Patients with no previous consultations before their registration date
             $newClients = Patient::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -386,9 +375,7 @@ class MarketingDashboardController extends Controller
             // Returning clients: Patients with at least one previous consultation before their registration date
             $returningClients = Patient::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)

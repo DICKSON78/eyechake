@@ -509,13 +509,14 @@ const Dashboard = () => {
 
           {/* Consultation Room Department */}
           {(directorData || consultationData) && (
-            <Box sx={{ mb: 4 }}>
+            <Card sx={{ mb: 4, boxShadow: '0 2px 12px rgba(0,0,0,0.08)', borderRadius: 2 }}>
+              <CardContent>
               <Typography
                 variant="h6"
                 sx={{
                   fontWeight: 600,
-                  mb: 2,
-                  color: theme.palette.primary.main,
+                  mb: 3,
+                  color: theme.palette.text.primary,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 1,
@@ -590,7 +591,8 @@ const Dashboard = () => {
                   </>
                 )}
               </Grid>
-            </Box>
+              </CardContent>
+            </Card>
           )}
 
           {/* Financial Management Additional Metrics */}

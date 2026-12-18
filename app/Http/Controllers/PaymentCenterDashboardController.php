@@ -75,9 +75,7 @@ class PaymentCenterDashboardController extends Controller
             
             // Apply clinic filter only if clinic_id is provided
             if ($clinic_id) {
-                $paymentsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $paymentsQuery->where('clinic_id', $clinic_id);
             }
             
             $paymentsSum = (float) ($paymentsQuery->selectRaw('SUM(amount - COALESCE(discount, 0)) as net')->first()->net ?? 0);
@@ -95,9 +93,7 @@ class PaymentCenterDashboardController extends Controller
             
             // Apply clinic filter only if clinic_id is provided
             if ($clinic_id) {
-                $billPaymentsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $billPaymentsQuery->where('clinic_id', $clinic_id);
             }
             
             $billPaymentsSum = $billPaymentsQuery->sum('amount') ?? 0;
@@ -108,9 +104,7 @@ class PaymentCenterDashboardController extends Controller
 
         $billsSum = PatientItemBill::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('status', 'Cleared')
             ->where('created_at', '>=', $start_date . ' 00:00:00')
@@ -154,9 +148,7 @@ class PaymentCenterDashboardController extends Controller
                 });
 
             if ($clinic_id) {
-                $cashItemPaymentsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $cashItemPaymentsQuery->where('clinic_id', $clinic_id);
             }
 
             $cashItemPayments = (float) ($cashItemPaymentsQuery->selectRaw('SUM(amount - COALESCE(discount, 0)) as net')->first()->net ?? 0);
@@ -195,9 +187,7 @@ class PaymentCenterDashboardController extends Controller
                 });
 
             if ($clinic_id) {
-                $cashBillPaymentsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $cashBillPaymentsQuery->where('clinic_id', $clinic_id);
             }
 
             $cashBillPayments = $cashBillPaymentsQuery->sum('amount') ?? 0;
@@ -208,9 +198,9 @@ class PaymentCenterDashboardController extends Controller
 
         $data['summary']['cash_payments'] = $cashItemPayments + $cashBillPayments;
 
-        // Cash available (collected cash) - should be cash in hand from today's collections
-        // This represents actual cash that should be in the cash drawer
-        $data['summary']['cash_available'] = $data['summary']['cash_payments'];
+        // Cash available (collected cash) - only cash item payments, not bill payments
+        // This represents actual cash that should be in cash drawer
+        $data['summary']['cash_available'] = $cashItemPayments;
 
         // Credit payments amount (billed/credited items)
         try {
@@ -225,9 +215,7 @@ class PaymentCenterDashboardController extends Controller
                 ->distinct('patient_item_payments.id');
 
             if ($clinic_id) {
-                $creditQuery->whereHas('creator', function ($q2) use ($clinic_id) {
-                    $q2->where('clinic_id', $clinic_id);
-                });
+                $creditQuery->where('clinic_id', $clinic_id);
             }
 
             $data['summary']['credit_payments'] = (float) $creditQuery->sum('amount') ?? 0;
@@ -244,9 +232,7 @@ class PaymentCenterDashboardController extends Controller
                 ->whereDate('created_at', '<=', $end_date);
             
             if ($clinic_id) {
-                $pendingBillsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $pendingBillsQuery->where('clinic_id', $clinic_id);
             }
             // Count and Sum of pending bills created in date range
             $data['summary']['pending_bills_count'] = $pendingBillsQuery->count();
@@ -270,9 +256,7 @@ class PaymentCenterDashboardController extends Controller
                 ->whereDate('created_at', '<=', $end_date);
             
             if ($clinic_id) {
-                $pendingCacheQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $pendingCacheQuery->where('clinic_id', $clinic_id);
             }
             
             $data['summary']['pending_payment_cache'] = $pendingCacheQuery->count();
@@ -289,9 +273,7 @@ class PaymentCenterDashboardController extends Controller
                 ->whereDate('created_at', '<=', $end_date);
             
             if ($clinic_id) {
-                $clearedBillsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $clearedBillsQuery->where('clinic_id', $clinic_id);
             }
             
             $data['summary']['cleared_bills'] = $clearedBillsQuery->count();
@@ -304,9 +286,7 @@ class PaymentCenterDashboardController extends Controller
         // Also try without clinic filter if clinic_id is null to show all expenses
         $expensesQuery = Expense::query();
         if ($clinic_id) {
-            $expensesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                $query->where('clinic_id', $clinic_id);
-            });
+            $expensesQuery->where('clinic_id', $clinic_id);
         }
         $data['summary']['total_expenses'] = $expensesQuery
             ->whereDate('expense_date', '>=', $start_date)
@@ -317,9 +297,7 @@ class PaymentCenterDashboardController extends Controller
         $today = Carbon::today()->format('Y-m-d');
         $newExpensesQuery = Expense::query();
         if ($clinic_id) {
-            $newExpensesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                $query->where('clinic_id', $clinic_id);
-            });
+            $newExpensesQuery->where('clinic_id', $clinic_id);
         }
         $data['summary']['new_expenses'] = $newExpensesQuery
             ->whereDate('expense_date', $today)
@@ -327,9 +305,7 @@ class PaymentCenterDashboardController extends Controller
         
         $newExpensesCountQuery = Expense::query();
         if ($clinic_id) {
-            $newExpensesCountQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                $query->where('clinic_id', $clinic_id);
-            });
+            $newExpensesCountQuery->where('clinic_id', $clinic_id);
         }
         $data['summary']['new_expenses_count'] = $newExpensesCountQuery
             ->whereDate('expense_date', $today)
@@ -346,9 +322,7 @@ class PaymentCenterDashboardController extends Controller
                 ->where('amount', '>', 0);
             
             if ($clinic_id) {
-                $todayItemsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $todayItemsQuery->where('clinic_id', $clinic_id);
             }
             
             $todayItems = (float) ($todayItemsQuery->selectRaw('SUM(amount - COALESCE(discount, 0)) as net')->first()->net ?? 0);
@@ -364,9 +338,7 @@ class PaymentCenterDashboardController extends Controller
                 ->where('amount', '>', 0);
             
             if ($clinic_id) {
-                $todayBillsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $todayBillsQuery->where('clinic_id', $clinic_id);
             }
             
             $todayBills = $todayBillsQuery->sum('amount') ?? 0;
@@ -389,9 +361,7 @@ class PaymentCenterDashboardController extends Controller
                     ->where('amount', '>', 0);
                 
                 if ($clinic_id) {
-                    $itemRevenueQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $itemRevenueQuery->where('clinic_id', $clinic_id);
                 }
                 
                 $itemRevenue = $itemRevenueQuery->sum('amount') ?? 0;
@@ -407,9 +377,7 @@ class PaymentCenterDashboardController extends Controller
                     ->where('amount', '>', 0);
                 
                 if ($clinic_id) {
-                    $billRevenueQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $billRevenueQuery->where('clinic_id', $clinic_id);
                 }
                 
                 $billRevenue = $billRevenueQuery->sum('amount') ?? 0;
@@ -436,9 +404,7 @@ class PaymentCenterDashboardController extends Controller
                 ->where('patient_item_payments.created_at', '<=', $end_date . ' 23:59:59');
             
             if ($clinic_id) {
-                $itemChannelQuery->whereHas('creator', function ($q2) use ($clinic_id) {
-                    $q2->where('clinic_id', $clinic_id);
-                });
+                $itemChannelQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             $itemChannel = $itemChannelQuery
@@ -462,9 +428,7 @@ class PaymentCenterDashboardController extends Controller
                 ->where('patient_item_bill_payments.created_at', '<=', $end_date . ' 23:59:59');
             
             if ($clinic_id) {
-                $billChannelQuery->whereHas('creator', function ($q2) use ($clinic_id) {
-                    $q2->where('clinic_id', $clinic_id);
-                });
+                $billChannelQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $billChannel = $billChannelQuery
@@ -500,9 +464,7 @@ class PaymentCenterDashboardController extends Controller
                 ->where('patient_item_payments.created_at', '<=', $end_date . ' 23:59:59');
             
             if ($clinic_id) {
-                $mobileItemsQuery->whereHas('creator', function ($q2) use ($clinic_id) {
-                    $q2->where('clinic_id', $clinic_id);
-                });
+                $mobileItemsQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             $mobileItems = $mobileItemsQuery
@@ -527,9 +489,7 @@ class PaymentCenterDashboardController extends Controller
                 ->where('patient_item_bill_payments.created_at', '<=', $end_date . ' 23:59:59');
             
             if ($clinic_id) {
-                $mobileBillsQuery->whereHas('creator', function ($q2) use ($clinic_id) {
-                    $q2->where('clinic_id', $clinic_id);
-                });
+                $mobileBillsQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $mobileBills = $mobileBillsQuery
@@ -566,9 +526,7 @@ class PaymentCenterDashboardController extends Controller
                 
             // Apply clinic filter through creator relationship BEFORE joins
             if ($clinic_id) {
-                $topPayingPatientsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $topPayingPatientsQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             $topItemPayments = $topPayingPatientsQuery
@@ -595,9 +553,7 @@ class PaymentCenterDashboardController extends Controller
                 ->where('amount', '>', 0);
                 
             if ($clinic_id) {
-                $topBillPaymentsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $topBillPaymentsQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $topBillPayments = $topBillPaymentsQuery
@@ -656,9 +612,7 @@ class PaymentCenterDashboardController extends Controller
         $pendingBillsSummaryQuery = PatientItemBill::query()
             ->where('status', 'Pending')
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date);
@@ -710,9 +664,7 @@ class PaymentCenterDashboardController extends Controller
         // Check if we have any payments in the date range (for debugging)
         $paymentsInRange = PatientItemPayment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereNotNull('created_at')
             ->where('created_at', '>=', $start_date . ' 00:00:00')

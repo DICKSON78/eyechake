@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ExpensePayment extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     // Include channel_id so payments can be mass-assigned and filtered by channel
     protected $fillable = ['expense_id', 'amount', 'description', 'channel_id', 'created_by'];

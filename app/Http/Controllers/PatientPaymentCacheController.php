@@ -78,15 +78,11 @@ class PatientPaymentCacheController extends Controller
                 $data->with(['creator.clinic']);
 
                 if ($clinic_id) {
-                    $data->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $data->where('clinic_id', $clinic_id);
                 }
             } else {
                 if ($user->clinic_id) {
-                    $data->whereHas('creator', function ($query) use ($user) {
-                        $query->where('clinic_id', $user->clinic_id);
-                    });
+                    $data->where('clinic_id', $user->clinic_id);
                 } else {
                     // If user has no clinic_id, return empty result
                     $data->whereRaw('1 = 0');
@@ -256,14 +252,10 @@ class PatientPaymentCacheController extends Controller
             
             // Debug: Check if there are any payment cache records at all
             $totalPaymentCaches = PatientPaymentCache::when($user->is_admin && $clinic_id, function ($q) use ($clinic_id) {
-                $q->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $q->where('clinic_id', $clinic_id);
             }, function ($q) use ($user) {
                 if ($user->clinic_id) {
-                    $q->whereHas('creator', function ($query) use ($user) {
-                        $query->where('clinic_id', $user->clinic_id);
-                    });
+                    $q->where('clinic_id', $user->clinic_id);
                 }
             })->count();
             

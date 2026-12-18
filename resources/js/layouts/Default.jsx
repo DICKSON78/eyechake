@@ -54,6 +54,7 @@ import MenuIcon from "../components/icons/Menu";
 
 import darkTheme from "../themes/dark";
 import Menu from "../components/Menu";
+import ClinicSwitcher from "../components/ClinicSwitcher";
 import Modal from "../components/Modal";
 import ChangePassword from "../pages/auth/ChangePassword";
 import loader from "../../images/loader.svg";
@@ -62,6 +63,7 @@ import useFetch from "../hooks/useFetch";
 import { useFilterContext } from "../contexts/FilterContext";
 
 import { numberFormat } from "../helpers";
+import { clearActiveClinic } from "../helpers/activeClinic";
 
 const drawerWidth = 272;
 
@@ -238,6 +240,7 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
 
   const handleLogout = () => {
     window.localStorage.clear();
+    clearActiveClinic();
     navigate("/login");
   };
 
@@ -446,6 +449,8 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
 
                 {/* Navigation Menu Items - Hidden per user request */}
                 <Box sx={{ flexGrow: 1 }} />
+
+                <ClinicSwitcher user={userData} />
 
                 <Tooltip
                   title={

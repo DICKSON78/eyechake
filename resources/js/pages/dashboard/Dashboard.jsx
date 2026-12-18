@@ -150,7 +150,7 @@ const DEFAULT_CONSULTATION_DATA = {
   },
 };
 
-const Dashboard = () => {
+const Dashboard = ({ setSmsBalance }) => {
   const theme = useTheme();
   const addToast = useToast();
   const navigate = useNavigate();
@@ -233,6 +233,13 @@ const Dashboard = () => {
       return response.data.data;
     }
   );
+
+  // Update SMS balance when director data changes
+  useEffect(() => {
+    if (directorData && directorData.summary && directorData.summary.sms_balance !== undefined) {
+      setSmsBalance(directorData.summary.sms_balance);
+    }
+  }, [directorData, setSmsBalance]);
 
   useEffect(() => {
     fetchDirector();
@@ -508,13 +515,14 @@ const Dashboard = () => {
 
           {/* Consultation Room Department */}
           {(directorData || consultationData) && (
-            <Box sx={{ mb: 4 }}>
+            <Card sx={{ mb: 4, boxShadow: '0 2px 12px rgba(0,0,0,0.08)', borderRadius: 2 }}>
+              <CardContent>
               <Typography
                 variant="h6"
                 sx={{
                   fontWeight: 600,
-                  mb: 2,
-                  color: theme.palette.primary.main,
+                  mb: 3,
+                  color: theme.palette.text.primary,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 1,
@@ -553,13 +561,13 @@ const Dashboard = () => {
                       />
                     </Grid>
                     <Grid item xs={12} sm={6} md={4} lg={3}>
-                      <InfoCard
+                      {/* <InfoCard
                         title="Consulted Patients"
                         count={numberFormat(directorData?.summary?.total_patients_consulted || 0)}
                         icon={<ConsultationsIcon />}
                         color={indigo[500]}
                         onClick={() => navigate('/consultation-room/dashboard')}
-                      />
+                      /> */}
                     </Grid>
                     {/* Commented out: Duplicate Consultations Today card
                     <Grid item xs={12} sm={6} md={4} lg={3}>
@@ -588,7 +596,8 @@ const Dashboard = () => {
                   </>
                 )}
               </Grid>
-            </Box>
+              </CardContent>
+            </Card>
           )}
 
           {/* Financial Management Additional Metrics */}
@@ -688,6 +697,14 @@ const Dashboard = () => {
                       color={purple[300]}
                     />
                   </Grid>
+                     <Grid item xs={12} sm={6} md={4}>
+                    <InfoCard
+                      title="Frame Sales"
+                      count={numberFormat(directorData.summary?.frame || 0, 0)}
+                      icon={<RevenueIcon />}
+                      color={cyan[500]}
+                    />
+                  </Grid>
                 </Grid>
 
                 <Divider sx={{ my: 4 }} />
@@ -772,14 +789,6 @@ const Dashboard = () => {
                       count={numberFormat(directorData.summary?.glass_profit || 0, 0)}
                       icon={<NetProfitIcon />}
                       color={directorData.summary?.glass_profit >= 0 ? green[500] : red[500]}
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6} md={4}>
-                    <InfoCard
-                      title="Frame Sales"
-                      count={numberFormat(directorData.summary?.frame || 0, 0)}
-                      icon={<RevenueIcon />}
-                      color={cyan[500]}
                     />
                   </Grid>
                   <Grid item xs={12} sm={6} md={4}>

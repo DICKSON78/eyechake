@@ -35,9 +35,7 @@ class CampaignPerformanceController extends Controller
             // Get SMS campaigns
             $campaignsQuery = SmsCampaign::with(['recipients'])
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($q2) use ($clinic_id) {
-                        $q2->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 });
 
             $campaigns = $campaignsQuery->get();

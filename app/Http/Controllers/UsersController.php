@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests;
 use App\Models\User;
 use App\Models\UserPrivilege;
+use App\Support\ClinicContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,14 @@ class UsersController extends Controller
         $per_page = $request->per_page ?? 25;
         $clinic_id = $user->is_admin ? $request->clinic_id : $user->clinic_id;
 
-        $data = User::with(['job_title', 'department', 'creator'])
+        // Everyone may pick a colleague from the list, but personal details and access
+        // rights are only for those who manage employees.
+        $manages_employees = $this->managesEmployees($user);
+
+        $data = User::with($manages_employees ? ['job_title', 'department', 'creator'] : [])
+            ->when(!$manages_employees, function ($query) {
+                $query->select(['id', 'clinic_id', 'first_name', 'middle_name', 'last_name', 'designation', 'role', 'status']);
+            })
             ->when($clinic_id, function ($query) use ($clinic_id) {
                 $query->where('clinic_id', $clinic_id);
             })
@@ -47,7 +55,9 @@ class UsersController extends Controller
             })
             ->orderBy('first_name', 'asc')
             ->paginate($per_page);
-        $data->getCollection()->transform(function ($user) { $user->append('privileges'); return $user; });
+        if ($manages_employees) {
+            $data->getCollection()->transform(function ($user) { $user->append('privileges'); return $user; });
+        }
 
         return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
     }
@@ -83,8 +93,9 @@ class UsersController extends Controller
         ];
 
         $request->validate($validationRules);
+        $this->guardManagerRoles($request);
 
-        $input = $request->except('password', 'privileges');
+        $input = $request->except('password', 'privileges', 'clinic_id', 'assigned_clinic_id');
         $input['clinic_id'] = $clinic_id;
         $input['created_by'] = $user->id;
         $input['password'] = \Illuminate\Support\Facades\Hash::make($request->password);
@@ -116,7 +127,7 @@ class UsersController extends Controller
      */
     public function show($id)
     {
-        $data = User::with(['job_title', 'creator'])->findOrFail($id);
+        $data = User::with(['job_title', 'creator'])->where('clinic_id', ClinicContext::id())->findOrFail($id);
         $data->append('privileges');
         // Privileges are returned as array via the getPrivilegesAttribute accessor
         return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
@@ -134,12 +145,11 @@ class UsersController extends Controller
         try {
             Log::info('User update attempt', [
                 'user_id' => $id,
-                'request_data' => $request->all(),
+                'request_data' => $request->except('password'),
                 'has_password' => $request->has('password'),
-                'password_value' => $request->input('password'),
             ]);
 
-            $data = User::findOrFail($id);
+            $data = User::where('clinic_id', ClinicContext::id())->findOrFail($id);
 
             // Only validate password if it's being updated
             $rules = [
@@ -157,6 +167,7 @@ class UsersController extends Controller
                 'status'          => 'sometimes|required|in:Active,Inactive',
                 'role'            => 'sometimes|string|max:50',
                 'privileges'      => 'sometimes|array',
+                'assigned_clinic_id' => 'sometimes|nullable|integer|exists:clinics,id',
             ];
             
             if ($request->has('password') && $request->password !== '') {
@@ -165,10 +176,23 @@ class UsersController extends Controller
             
             Log::info('Validation rules', ['rules' => $rules]);
             $request->validate($rules);
+            $this->guardManagerRoles($request, $data);
 
             // Never let password silently overwrite via mass-assignment.
             // Always exclude it from the general update; handle it explicitly below.
-            $input = $request->except(['privileges', 'password']);
+            $input = $request->except(['privileges', 'password', 'clinic_id', 'assigned_clinic_id']);
+
+            // Moving an employee to another clinic. Records they made stay where they were made.
+            $new_clinic_id = (int) $request->assigned_clinic_id;
+            if ($new_clinic_id && $new_clinic_id !== (int) $data->clinic_id) {
+                if (!$request->user()->canManageClinics()) {
+                    return $this->sendError('Only the Director or an Admin can move an employee to another clinic.', Response::HTTP_FORBIDDEN);
+                }
+                $input['clinic_id'] = $new_clinic_id;
+                // These lists belong to the old clinic.
+                $input['department_id'] = $this->sameNameInClinic('departments', $data->department_id, $new_clinic_id);
+                $input['job_title_id'] = $this->sameNameInClinic('job_titles', $data->job_title_id, $new_clinic_id);
+            }
 
             // Only update password when caller explicitly sends a non-empty value.
             if ($request->filled('password') && strlen($request->password) >= 6) {
@@ -208,7 +232,7 @@ class UsersController extends Controller
             Log::error('User update failed', [
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
-                'request' => $request->all(),
+                'request' => $request->except('password'),
             ]);
             return $this->sendError(
                 'Failed to save changes: ' . $e->getMessage(),
@@ -226,6 +250,38 @@ class UsersController extends Controller
     public function destroy($id)
     {
         //
+    }
+
+    private function managesEmployees(User $user): bool
+    {
+        return $user->canManageClinics()
+            || $user->role === 'HR'
+            || in_array('employee_management', UserPrivilege::getPrivilegesAsArray($user->id), true);
+    }
+
+    /** Admin and Director see every clinic, so only they can hand out or edit those roles. */
+    private function guardManagerRoles(Request $request, ?User $target = null): void
+    {
+        if ($request->user()->canManageClinics()) {
+            return;
+        }
+
+        $privileges = $request->has('privileges') ? $this->normalizePrivilegesInput($request->input('privileges')) : [];
+
+        if (in_array($request->role, ['Admin', 'Director'], true)
+            || in_array('director', $privileges, true)
+            || $target?->canManageClinics()) {
+            throw ValidationException::withMessages([
+                'role' => 'Only the Director or an Admin can manage Admin and Director accounts.',
+            ]);
+        }
+    }
+
+    private function sameNameInClinic(string $table, $id, int $clinicId)
+    {
+        $name = DB::table($table)->where('id', $id)->value('name');
+
+        return $name === null ? null : DB::table($table)->where('clinic_id', $clinicId)->where('name', $name)->value('id');
     }
 
     /**

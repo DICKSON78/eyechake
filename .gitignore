@@ -17,9 +17,17 @@ yarn-error.log
 /.idea
 /.vscode
 /bootstrap/cache/*.php
+/bootstrap/.cache.stale/
 /public/storage
 /public/build
 *.backup
+*.backup2
+*.bak
 *.sh.backup
+.DS_Store
+/pdf_env/
 *.sql
 *.sql.gz
+
+# Structure only, no patient data: used by the tests
+!tests/schema.sql

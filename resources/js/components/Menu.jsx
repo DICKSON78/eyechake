@@ -12,11 +12,13 @@ import {
 } from "@mui/material";
 import { useNotificationContext } from "../contexts/NotificationContext";
 import { hasPrivilege, isAdmin } from "../helpers/privileges";
+import { canManageClinics } from "../helpers/activeClinic";
 
 // Material-UI Icons - All imports consolidated and deduplicated
 import {
   AddRounded as AddIcon,
   AssessmentRounded as PerformanceIcon,
+  LeaderboardRounded as BranchPerformanceIcon,
   AssignmentRounded as PrescriptionIcon,
   BadgeRounded as JobTitlesIcon,
   BusinessCenterRounded as DirectorIcon,
@@ -388,13 +390,19 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
         {
           title: "MENU",
           subheader: true,
-          show: isAdmin(user),
+          show: canManageClinics(user),
         },
         {
           title: "Dashboard",
           icon: <HomeIcon />,
           to: "/dashboard",
-          show: isAdmin(user),
+          show: canManageClinics(user),
+        },
+        {
+          title: "Branch Performance",
+          icon: <BranchPerformanceIcon />,
+          to: "/director/branch-performance",
+          show: canManageClinics(user),
         },
         {
           title: "1. RECEPTION",
@@ -1050,6 +1058,12 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
           // show: getMenuVisibility('DIRECTOR'),
         // },
         {
+          title: "My Clinics",
+          icon: <ClinicsIcon />,
+          to: "/director/clinics",
+          show: canManageClinics(user),
+        },
+        {
           title: "Employee Performance",
           icon: <PerformanceIcon />,
           to: "/director/employee-performance",
@@ -1336,25 +1350,25 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
               title: "Units of Measure",
               icon: <SettingsIcon />,
               to: "/settings/item-management/units-of-measure",
-              show: getMenuVisibility('SETTINGS'),
+              show: canManageClinics(user),
             },
             {
               title: "Lens Types",
               icon: <SettingsIcon />,
               to: "/settings/item-management/lens-types",
-              show: getMenuVisibility('SETTINGS'),
+              show: canManageClinics(user),
             },
             {
               title: "Item Types",
               icon: <SettingsIcon />,
               to: "/settings/item-management/item-types",
-              show: getMenuVisibility('SETTINGS'),
+              show: canManageClinics(user),
             },
             {
               title: "Consultation Types",
               icon: <SettingsIcon />,
               to: "/settings/item-management/consultation-types",
-              show: getMenuVisibility('SETTINGS'),
+              show: canManageClinics(user),
             },
             {
               title: "Items",
@@ -1380,7 +1394,7 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
           title: "Diseases",
           icon: <DiseasesIcon />,
           to: "/settings/diseases",
-          show: getMenuVisibility('SETTINGS'),
+          show: canManageClinics(user),
         },
         {
           title: "Expense Categories",
@@ -1410,7 +1424,7 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
           title: "Clinic Details",
           icon: <ClinicDetailsIcon />,
           to: "/settings/clinic-details",
-          show: getMenuVisibility('SETTINGS'),
+          show: canManageClinics(user),
         },
         {
           title: "System Preferences",
@@ -1422,7 +1436,7 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
           title: "Clinics",
           icon: <ClinicsIcon />,
           to: "/settings/clinics",
-          show: (hasPrivilege(user, 'settings') || isAdmin(user)) && isAdmin(user),
+          show: canManageClinics(user),
         },
         {
           title: "Performance Targets",
@@ -1492,7 +1506,7 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
       // For section headers, check if they have visible children
       if (e.subheader) {
         if (e.title === "MENU") {
-          return true; // Always show the main MENU header
+          return e.show;
         }
         // Check if this section has any visible items
         return sectionVisibility.get(index) === true;

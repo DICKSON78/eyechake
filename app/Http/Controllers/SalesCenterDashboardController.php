@@ -31,7 +31,7 @@ class SalesCenterDashboardController extends Controller
             }
             
             // Check if user has sales_center privilege or is admin
-            $hasPrivilege = $user->is_admin;
+            $hasPrivilege = $user->canManageClinics();
             if (!$hasPrivilege) {
                 // Check user privileges
                 $hasPrivilegeColumn = DB::selectOne("
@@ -119,12 +119,8 @@ class SalesCenterDashboardController extends Controller
                 ->whereDate('patient_item_bill_payments.created_at', '<=', $end_date);
 
             if ($clinic_id) {
-                $itemPaymentsQuery->whereIn('patient_item_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
-                $billPaymentsQuery->whereIn('patient_item_bill_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $itemPaymentsQuery->where('patient_item_payments.clinic_id', $clinic_id);
+                $billPaymentsQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
 
             $itemSalesTotal = (float) ($itemPaymentsQuery->selectRaw('SUM(amount - COALESCE(discount, 0)) as net')->first()->net ?? 0);
@@ -143,7 +139,7 @@ class SalesCenterDashboardController extends Controller
                         $q->select(DB::raw(1))->from('patient_payment_cache_items as ppci')->whereColumn('ppci.item_payment_id', 'patient_item_payments.id');
                     })
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('created_by', function($q) use ($clinic_id) { $q->select('id')->from('users')->where('clinic_id', $clinic_id); });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM(amount - COALESCE(discount, 0)) as net')
                     ->first()->net ?? 0;
@@ -155,7 +151,7 @@ class SalesCenterDashboardController extends Controller
                         $q->select(DB::raw(1))->from('patient_payment_cache_items as ppci')->whereColumn('ppci.bill_id', 'patient_item_bill_payments.bill_id');
                     })
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('created_by', function($q) use ($clinic_id) { $q->select('id')->from('users')->where('clinic_id', $clinic_id); });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->sum('amount');
                 
@@ -178,9 +174,7 @@ class SalesCenterDashboardController extends Controller
             // Items sold
             $data['summary']['items_sold'] = PatientPaymentCacheItem::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Served')
                 ->whereDate('served_at', '>=', $start_date)
@@ -193,9 +187,7 @@ class SalesCenterDashboardController extends Controller
                 $date = Carbon::now()->subDays($i)->format('Y-m-d');
                 $sales = PatientItemPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', $date)
                     ->sum('amount');
@@ -217,9 +209,7 @@ class SalesCenterDashboardController extends Controller
                 // Clients consulted on this date
                 $clientsConsulted = Consultation::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('payment_cache_item.creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('status', 'Consulted')
                     ->whereDate('created_at', $dateStr)
@@ -229,9 +219,7 @@ class SalesCenterDashboardController extends Controller
                 // Successful sales (payments made) on this date
                 $successfulSales = PatientItemPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', $dateStr)
                     ->count();
@@ -241,14 +229,14 @@ class SalesCenterDashboardController extends Controller
                     ->whereDate('created_at', $dateStr)
                     ->where('amount', '>', 0)
                     ->whereExists(function($q) { $q->select(DB::raw(1))->from('patient_payment_cache_items as ppci')->whereColumn('ppci.item_payment_id', 'patient_item_payments.id'); })
-                    ->when($clinic_id, function ($query) use ($clinic_id) { $query->whereIn('created_by', function($q) use ($clinic_id) { $q->select('id')->from('users')->where('clinic_id', $clinic_id); }); })
+                    ->when($clinic_id, function ($query) use ($clinic_id) { $query->where('clinic_id', $clinic_id); })
                     ->selectRaw('SUM(amount - COALESCE(discount, 0)) as net')->first()->net ?? 0;
                 
                 $salesDateBill = \App\Models\PatientItemBillPayment::query()
                     ->whereDate('created_at', $dateStr)
                     ->where('amount', '>', 0)
                     ->whereExists(function($q) { $q->select(DB::raw(1))->from('patient_payment_cache_items as ppci')->whereColumn('ppci.bill_id', 'patient_item_bill_payments.bill_id'); })
-                    ->when($clinic_id, function ($query) use ($clinic_id) { $query->whereIn('created_by', function($q) use ($clinic_id) { $q->select('id')->from('users')->where('clinic_id', $clinic_id); }); })
+                    ->when($clinic_id, function ($query) use ($clinic_id) { $query->where('clinic_id', $clinic_id); })
                     ->sum('amount');
                 
                 $salesAmount = (float) $salesDateItem + (float) $salesDateBill;
@@ -276,9 +264,7 @@ class SalesCenterDashboardController extends Controller
                 // Pharmacy items sold on this date
                 $pharmacyItems = PatientPaymentCacheItem::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereHas('consultation_type', function ($query) {
                         $query->where('name', 'Pharmacy');
@@ -290,9 +276,7 @@ class SalesCenterDashboardController extends Controller
                 // Pharmacy revenue on this date
                 $pharmacyRevenue = PatientPaymentCacheItem::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereHas('consultation_type', function ($query) {
                         $query->where('name', 'Pharmacy');
@@ -316,11 +300,9 @@ class SalesCenterDashboardController extends Controller
             // Sales by category
             $data['statistics']['sales_by_category'] = PatientPaymentCacheItem::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('patient_payment_cache_items.clinic_id', $clinic_id);
                 })
-                ->where('status', 'Served')
+                ->where('patient_payment_cache_items.status', 'Served')
                 ->whereDate('served_at', '>=', $start_date)
                 ->whereDate('served_at', '<=', $end_date)
                 ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
@@ -342,9 +324,7 @@ class SalesCenterDashboardController extends Controller
             // Top customers
             $data['statistics']['top_customers'] = PatientItemPayment::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('patient_item_payments.clinic_id', $clinic_id);
                 })
                 ->join('patient_payment_cache_items', 'patient_payment_cache_items.item_payment_id', '=', 'patient_item_payments.id')
                 ->join('patient_payment_cache', 'patient_payment_cache_items.payment_cache_id', '=', 'patient_payment_cache.id')

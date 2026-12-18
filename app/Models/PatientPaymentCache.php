@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class PatientPaymentCache extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $table = 'patient_payment_cache';
 

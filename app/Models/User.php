@@ -133,11 +133,13 @@ class User extends Authenticatable
 
     public function getIsAdminAttribute()
     {
-        // Default-allow: if role is not specified, treat as Admin for access checks
-        if ($this->role === null || $this->role === '') {
-            return true;
-        }
-        return $this->role == 'Admin';
+        return $this->role === 'Admin';
+    }
+
+    /** Director and Admin can open every clinic; everyone else works only in their own. */
+    public function canManageClinics(): bool
+    {
+        return in_array($this->role, ['Admin', 'Director'], true);
     }
 
     public function getIsDoctorAttribute()

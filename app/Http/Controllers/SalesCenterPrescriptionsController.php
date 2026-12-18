@@ -79,9 +79,7 @@ class SalesCenterPrescriptionsController extends Controller
 
             if ($clinic_id) {
                 $query->whereHas('payment_cache_item.payment_cache.check_in.patient', function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($userQuery) use ($clinic_id) {
-                        $userQuery->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 });
             }
 
@@ -199,9 +197,7 @@ class SalesCenterPrescriptionsController extends Controller
             )')
             ->when($clinic_id, function ($query) use ($clinic_id) {
                 $query->whereHas('payment_cache_item.payment_cache.check_in.patient', function ($q) use ($clinic_id) {
-                    $q->whereHas('creator', function ($userQuery) use ($clinic_id) {
-                        $userQuery->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('clinic_id', $clinic_id);
                 });
             });
 

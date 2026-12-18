@@ -43,9 +43,7 @@ class CrmReportCardController extends Controller
                 // Get all patients created in the period
                 $patientsQuery = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('patients.clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date);
@@ -57,7 +55,7 @@ class CrmReportCardController extends Controller
                     ->leftJoin('patient_calling_statuses as pcs', 'p.id', '=', 'pcs.patient_id')
                     ->join('users as u', 'p.created_by', '=', 'u.id')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->where('u.clinic_id', $clinic_id);
+                        $query->where('p.clinic_id', $clinic_id);
                     })
                     ->whereDate('p.created_at', '>=', $start_date)
                     ->whereDate('p.created_at', '<=', $end_date)
@@ -94,9 +92,7 @@ class CrmReportCardController extends Controller
             $glassLeadsData = $this->safeQuery(function () use ($clinic_id, $start_date, $end_date) {
                 $glassLeads = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)

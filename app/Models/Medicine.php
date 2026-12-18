@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Medicine extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $table = 'items';
 
@@ -27,11 +28,6 @@ class Medicine extends Model
         'selling_price' => 'double',
         'minimum_stock' => 'double',
     ];
-
-    public function clinic()
-    {
-        return $this->belongsTo(Clinic::class, 'clinic_id');
-    }
 
     public function unit_of_measure()
     {

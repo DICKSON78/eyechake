@@ -29,9 +29,7 @@ class WhatsAppExportController extends Controller
         $query = Patient::query()
             ->when($clinic_id, function ($q) use ($clinic_id) {
                 $q->whereHas('check_ins', function ($q2) use ($clinic_id) {
-                    $q2->whereHas('creator', function ($q3) use ($clinic_id) {
-                        $q3->where('clinic_id', $clinic_id);
-                    });
+                    $q2->where('clinic_id', $clinic_id);
                 });
             })
             ->whereNotNull('phone')

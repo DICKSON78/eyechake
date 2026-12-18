@@ -7,6 +7,11 @@ window.APP_NAME = "SIKAF Eye Care";
  */
 
 import axios from "axios";
+import {
+  ACTIVE_CLINIC_HEADER,
+  clearActiveClinic,
+  getActiveClinicId,
+} from "./helpers/activeClinic";
 window.axios = axios;
 
 // Set the base URL for API calls
@@ -31,13 +36,39 @@ window.axios.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  const clinicId = getActiveClinicId();
+  if (token && clinicId) {
+    config.headers[ACTIVE_CLINIC_HEADER] = clinicId;
+  }
   return config;
 });
+
+// A few pages call fetch() directly. They must work in the same clinic as the rest of the page.
+const originalFetch = window.fetch.bind(window);
+window.fetch = (input, init = {}) => {
+  const clinicId = getActiveClinicId();
+  const isApi = typeof input === "string" && /^\/?api\//.test(input);
+
+  if (!isApi || !clinicId || !localStorage.getItem("token")) {
+    return originalFetch(input, init);
+  }
+
+  const headers = new Headers(init.headers);
+  headers.set(ACTIVE_CLINIC_HEADER, clinicId);
+  return originalFetch(input, { ...init, headers });
+};
+
 window.axios.interceptors.response.use(
   (response) => {
     return response;
   },
   (error) => {
+    if (error?.response?.data?.code === "INVALID_CLINIC" && getActiveClinicId()) {
+      // The remembered clinic no longer exists: go back to the user's own clinic.
+      clearActiveClinic();
+      window.location.reload();
+    }
+
     if (error?.response?.status === 401) {
       // Define public routes that don't require authentication
       const publicRoutes = [

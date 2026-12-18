@@ -78,9 +78,7 @@ class InventoryManagementDashboardController extends Controller
         $data['summary']['stock_in_today'] = $this->safe(function () use ($clinic_id) {
             return Stocktake::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', Carbon::today())
                 ->count();
@@ -92,7 +90,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('patient_payment_cache', 'patient_payment_cache_items.payment_cache_id', '=', 'patient_payment_cache.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('patient_payment_cache_items.status', 'Served')
                 ->whereDate('patient_payment_cache.created_at', Carbon::today())
@@ -164,7 +162,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('items', 'patient_payment_cache_items.item_id', '=', 'items.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('patient_payment_cache_items.status', 'Served')
                 ->whereDate('patient_payment_cache.created_at', '>=', $start_date)
@@ -183,7 +181,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('patient_payment_cache', 'patient_payment_cache_items.payment_cache_id', '=', 'patient_payment_cache.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('patient_payment_cache_items.status', 'Served')
                 ->whereDate('patient_payment_cache.created_at', '>=', Carbon::now()->subDays(7))
@@ -273,7 +271,7 @@ class InventoryManagementDashboardController extends Controller
                     ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                     ->join('users', 'stocktakes.created_by', '=', 'users.id')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->where('users.clinic_id', $clinic_id);
+                        $query->where('stocktakes.clinic_id', $clinic_id);
                     })
                     ->where('items.status', 'Active')
                     ->where('item_types.name', 'Frame')
@@ -290,7 +288,7 @@ class InventoryManagementDashboardController extends Controller
                     ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                     ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->where('users.clinic_id', $clinic_id);
+                        $query->where('patient_payment_cache.clinic_id', $clinic_id);
                     })
                     ->where('patient_payment_cache_items.status', 'Served')
                     ->where('items.status', 'Active')
@@ -403,7 +401,7 @@ class InventoryManagementDashboardController extends Controller
                 ->leftJoin('units_of_measure', 'items.unit_of_measure_id', '=', 'units_of_measure.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('patient_payment_cache_items.status', 'Served')
                 ->where('items.status', 'Active')
@@ -519,7 +517,7 @@ class InventoryManagementDashboardController extends Controller
                     ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                     ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->where('users.clinic_id', $clinic_id);
+                        $query->where('patient_payment_cache.clinic_id', $clinic_id);
                     })
                     ->where('patient_payment_cache_items.status', 'Served')
                     ->where('items.status', 'Active')
@@ -566,7 +564,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'stocktakes.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('stocktakes.clinic_id', $clinic_id);
                 })
                 ->where('items.status', 'Active')
                 ->where('consultation_types.name', 'Pharmacy')
@@ -586,7 +584,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('patient_payment_cache_items.status', 'Served')
                 ->where('items.status', 'Active')
@@ -639,7 +637,7 @@ class InventoryManagementDashboardController extends Controller
                     ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                     ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->where('users.clinic_id', $clinic_id);
+                        $query->where('patient_payment_cache.clinic_id', $clinic_id);
                     })
                     ->where('patient_payment_cache_items.status', 'Served')
                     ->where('items.status', 'Active')
@@ -669,7 +667,7 @@ class InventoryManagementDashboardController extends Controller
                         ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                         ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->where('users.clinic_id', $clinic_id);
+                            $query->where('patient_payment_cache.clinic_id', $clinic_id);
                         })
                         ->where('patient_payment_cache_items.status', 'Served')
                         ->where('items.status', 'Active')
@@ -726,7 +724,7 @@ class InventoryManagementDashboardController extends Controller
                     ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                     ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->where('users.clinic_id', $clinic_id);
+                        $query->where('patient_payment_cache.clinic_id', $clinic_id);
                     })
                     ->where('patient_payment_cache_items.status', 'Served')
                     ->where('items.status', 'Active')
@@ -756,7 +754,7 @@ class InventoryManagementDashboardController extends Controller
                         ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                         ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->where('users.clinic_id', $clinic_id);
+                            $query->where('patient_payment_cache.clinic_id', $clinic_id);
                         })
                         ->where('patient_payment_cache_items.status', 'Served')
                         ->where('items.status', 'Active')
@@ -838,7 +836,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('item_types', 'items.item_type_id', '=', 'item_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->when($frame_id, function ($query) use ($frame_id) {
                     $query->where('items.id', $frame_id);
@@ -869,7 +867,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('item_types', 'items.item_type_id', '=', 'item_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->when($medicine_id, function ($query) use ($medicine_id) {
                     $query->where('items.id', $medicine_id);
@@ -900,7 +898,7 @@ class InventoryManagementDashboardController extends Controller
                 ->join('item_types', 'items.item_type_id', '=', 'item_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('patient_payment_cache_items.status', 'Served')
                 ->where('items.status', 'Active')

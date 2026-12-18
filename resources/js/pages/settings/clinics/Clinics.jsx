@@ -58,6 +58,7 @@ const Clinics = () => {
     let component = (
       <CreateClinic
         modal={modalRef.current}
+        clinics={data.data}
         fetchClinics={() => {
           if (params.page !== 1) {
             setParams({ ...params, page: 1 });
@@ -157,7 +158,6 @@ const Clinics = () => {
                     label={item.status}
                   />
                 ),
-                show: false,
               },
               {
                 field: "actions",

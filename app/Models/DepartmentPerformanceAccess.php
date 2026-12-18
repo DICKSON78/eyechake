@@ -10,6 +10,8 @@ class DepartmentPerformanceAccess extends Model
 {
     use HasFactory;
 
+    protected $table = 'department_performance_access';
+
     protected $fillable = [
         'department', 'user_id', 'clinic_id', 'access_level', 'granted_by'
     ];
@@ -45,7 +47,7 @@ class DepartmentPerformanceAccess extends Model
             return false;
         }
 
-        if ($user->is_admin) {
+        if ($user->canManageClinics()) {
             return true;
         }
 
@@ -92,7 +94,7 @@ class DepartmentPerformanceAccess extends Model
         }
         
         // Admin users have access to all departments
-        if ($user->is_admin) {
+        if ($user->canManageClinics()) {
             return ['Optometry', 'Sales', 'CRM'];
         }
 
@@ -120,7 +122,7 @@ class DepartmentPerformanceAccess extends Model
             ->pluck('department')
             ->toArray();
 
-        return array_unique(array_merge($departments, $explicitDepartments));
+        return array_values(array_unique(array_merge($departments, $explicitDepartments)));
     }
 
     /**

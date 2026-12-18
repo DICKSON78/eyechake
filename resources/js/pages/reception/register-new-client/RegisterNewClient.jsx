@@ -16,7 +16,6 @@ import {
   Typography,
   Alert,
   Paper,
-  Container,
   Chip,
 } from "@mui/material";
 import {
@@ -34,7 +33,7 @@ import Form from "../../../components/Form";
 import TextField from "../../../components/TextField";
 import DatePicker from "../../../components/DatePicker";
 import Select from "../../../components/Select";
-import Page from "../../../components/Page";
+import Page, { Header as PageHeader } from "../../../components/Page";
 
 import moment from "moment";
 import { useFetch, usePost, useToast } from "../../../hooks";
@@ -529,444 +528,432 @@ const RegisterNewClient = () => {
         { title: "Register New Client" },
       ]}
     >
-      <Container maxWidth="lg" sx={{ py: 1, px: 1.5, mt: -1 }}>
-        {/* Header Section */}
-        <Box sx={{ mb: 2 }}>
-          <Typography
-            variant="h4"
-            component="h1"
-            fontWeight={700}
-            sx={{ mb: 0.5, color: theme.palette.text.primary }}
-          >
-            Register New Patient
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Complete all required fields to register a new patient in the system
-          </Typography>
-        </Box>
+      {loading && <LinearProgress sx={{ mb: 1.5, borderRadius: 2, height: 6 }} />}
 
-        {loading && <LinearProgress sx={{ mb: 1.5, borderRadius: 2, height: 6 }} />}
+      {submitError && (
+        <Alert severity="error" sx={{ mb: 1.5, borderRadius: 2 }}>
+          {submitError}
+        </Alert>
+      )}
 
-        {submitError && (
-          <Alert severity="error" sx={{ mb: 1.5, borderRadius: 2 }}>
-            {submitError}
-          </Alert>
-        )}
+      <Form ref={formRef}>
+        <Card sx={{ boxShadow: 2 }}>
+          <PageHeader
+            title="Register New Patient"
+            subtitle="Complete all required fields to register a new patient in the system"
+          />
+          <Divider />
+          <CardContent sx={{ p: 2 }}>
+            <Grid container spacing={2}>
+              {/* Section 1: Personal Information */}
+              <Grid size={{ xs: 12 }}>
+                <Typography variant="h6" sx={{ mt: 0, mb: 1.5 }}>
+                  Personal Information
+                </Typography>
+              </Grid>
 
-        <Form ref={formRef}>
-          <Card>
-            <CardContent sx={{ p: 2 }}>
-              <Grid container spacing={2}>
-                {/* Section 1: Personal Information */}
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="h6" sx={{ mt: 0, mb: 1.5 }}>
-                    Personal Information
-                  </Typography>
-                </Grid>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={firstNameRef}
+                  label="First Name"
+                  fullWidth
+                  required
+                  onChange={(value) =>
+                    setFormData({ ...formData, first_name: value })
+                  }
+                />
+              </Grid>
 
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={firstNameRef}
-                    label="First Name"
-                    fullWidth
-                    required
-                    onChange={(value) =>
-                      setFormData({ ...formData, first_name: value })
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={middleNameRef}
+                  label="Middle Name"
+                  fullWidth
+                  onChange={(value) =>
+                    setFormData({ ...formData, middle_name: value })
+                  }
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={lastNameRef}
+                  label="Last Name"
+                  fullWidth
+                  required
+                  onChange={(value) =>
+                    setFormData({ ...formData, last_name: value })
+                  }
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Select
+                  ref={genderRef}
+                  label="Gender"
+                  fullWidth
+                  required
+                  options={["Male", "Female"]}
+                  onChange={(value) =>
+                    setFormData({ ...formData, gender: value })
+                  }
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <DatePicker
+                  ref={dateOfBirthRef}
+                  label="Date of Birth"
+                  fullWidth
+                  value={formData.date_of_birth}
+                  onChange={(value) => {
+                    const newDate = !isNaN(value) && value !== null && value !== undefined ? value : null;
+                    lastUpdatedFieldRef.current = 'date_of_birth';
+
+                    let calculatedAge = null;
+                    if (newDate) {
+                      const years = moment().diff(moment(newDate), "years");
+                      calculatedAge = years >= 0 ? Math.floor(years) : null;
                     }
-                  />
-                </Grid>
 
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={middleNameRef}
-                    label="Middle Name"
-                    fullWidth
-                    onChange={(value) =>
-                      setFormData({ ...formData, middle_name: value })
-                    }
-                  />
-                </Grid>
+                    setFormData({
+                      ...formData,
+                      date_of_birth: newDate,
+                      age: calculatedAge,
+                    });
+                  }}
+                />
+              </Grid>
 
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={lastNameRef}
-                    label="Last Name"
-                    fullWidth
-                    required
-                    onChange={(value) =>
-                      setFormData({ ...formData, last_name: value })
-                    }
-                  />
-                </Grid>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={ageRef}
+                  label="Age (Years)"
+                  fullWidth
+                  value={formData.age !== null && formData.age !== undefined ? formData.age.toString() : ''}
+                  rules={[validationRules.optionalInteger]}
+                  onChange={(value) => {
+                    lastUpdatedFieldRef.current = 'age';
+                    const age = validateInteger(value);
 
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Select
-                    ref={genderRef}
-                    label="Gender"
-                    fullWidth
-                    required
-                    options={["Male", "Female"]}
-                    onChange={(value) =>
-                      setFormData({ ...formData, gender: value })
-                    }
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <DatePicker
-                    ref={dateOfBirthRef}
-                    label="Date of Birth"
-                    fullWidth
-                    value={formData.date_of_birth}
-                    onChange={(value) => {
-                      const newDate = !isNaN(value) && value !== null && value !== undefined ? value : null;
-                      lastUpdatedFieldRef.current = 'date_of_birth';
-
-                      let calculatedAge = null;
-                      if (newDate) {
-                        const years = moment().diff(moment(newDate), "years");
-                        calculatedAge = years >= 0 ? Math.floor(years) : null;
-                      }
-
+                    if (age !== null && age !== undefined && age >= 0) {
+                      const calculatedDateOfBirth = moment().subtract(age, "years").startOf('day').toDate();
                       setFormData({
                         ...formData,
-                        date_of_birth: newDate,
-                        age: calculatedAge,
+                        age: age,
+                        date_of_birth: calculatedDateOfBirth,
                       });
-                    }}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={ageRef}
-                    label="Age (Years)"
-                    fullWidth
-                    value={formData.age !== null && formData.age !== undefined ? formData.age.toString() : ''}
-                    rules={[validationRules.optionalInteger]}
-                    onChange={(value) => {
-                      lastUpdatedFieldRef.current = 'age';
-                      const age = validateInteger(value);
-
-                      if (age !== null && age !== undefined && age >= 0) {
-                        const calculatedDateOfBirth = moment().subtract(age, "years").startOf('day').toDate();
-                        setFormData({
-                          ...formData,
-                          age: age,
-                          date_of_birth: calculatedDateOfBirth,
-                        });
-                      } else if (value === '' || value === null || value === undefined) {
-                        setFormData({
-                          ...formData,
-                          age: null,
-                          date_of_birth: null,
-                        });
-                      }
-                    }}
-                    helperText={
-                      formData.date_of_birth
-                        ? "Auto-calculated from date of birth"
-                        : "Enter age to auto-calculate date of birth"
+                    } else if (value === '' || value === null || value === undefined) {
+                      setFormData({
+                        ...formData,
+                        age: null,
+                        date_of_birth: null,
+                      });
                     }
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={nationalIdRef}
-                    label="National ID"
-                    fullWidth
-                    onChange={(value) =>
-                      setFormData({ ...formData, national_id: value })
-                    }
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Select
-                    ref={occupationRef}
-                    label="Occupation"
-                    fullWidth
-                    clearable
-                    options={occupations}
-                    optionsLabel="name"
-                    optionsValue="name"
-                    onChange={(value) =>
-                      setFormData({ ...formData, occupation: value })
-                    }
-                  />
-                </Grid>
-
-                {/* Section 2: Contact Information */}
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="h6" sx={{ mt: 1.5, mb: 1.5 }}>
-                    Contact Information
-                  </Typography>
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={phoneRef}
-                    label="Phone Number"
-                    fullWidth
-                    required
-                    type="tel"
-                    rules={[validationRules.requiredPhone]}
-                    onChange={(value) => setFormData({ ...formData, phone: value })}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={emailRef}
-                    label="Email Address"
-                    fullWidth
-                    type="email"
-                    rules={[validationRules.optionalEmail]}
-                    onChange={(value) => setFormData({ ...formData, email: value })}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <TextField
-                    ref={addressRef}
-                    label="Address"
-                    fullWidth
-                    multiline
-                    rows={3}
-                    onChange={(value) =>
-                      setFormData({ ...formData, address: value })
-                    }
-                  />
-                </Grid>
-
-                {/* Section 3: Location Details */}
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="h6" sx={{ mt: 1.5, mb: 1.5 }}>
-                    Location Details (Tanzania)
-                  </Typography>
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Select
-                    ref={regionRef}
-                    label="Region"
-                    fullWidth
-                    clearable
-                    value={selectedRegionName}
-                    options={staticRegions}
-                    optionsLabel="name"
-                    optionsValue="name"
-                    placeholder="Select a region (optional)"
-                    onChange={(value) => {
-                      setSelectedRegionName(value || null);
-                      setSelectedDistrictName(null);
-                      setSelectedWardName(null);
-                    }}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Select
-                    ref={districtRef}
-                    label="District"
-                    fullWidth
-                    clearable
-                    disabled={!selectedRegionName || availableDistricts.length === 0}
-                    value={selectedDistrictName}
-                    options={availableDistricts}
-                    optionsLabel="name"
-                    optionsValue="name"
-                    placeholder={
-                      !selectedRegionName
-                        ? "Select a region first"
-                        : availableDistricts.length === 0
-                          ? "No districts available for this region"
-                          : "Select a district (optional)"
-                    }
-                    onChange={(value) => {
-                      setSelectedDistrictName(value || null);
-                      setSelectedWardName(null);
-                    }}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Select
-                    ref={wardRef}
-                    label="Ward"
-                    fullWidth
-                    clearable
-                    disabled={!selectedDistrictName || availableWards.length === 0}
-                    value={selectedWardName}
-                    options={availableWards}
-                    optionsLabel="name"
-                    optionsValue="name"
-                    placeholder={
-                      !selectedDistrictName
-                        ? "Select a district first"
-                        : availableWards.length === 0
-                          ? "No wards available for this district"
-                          : "Select a ward (optional)"
-                    }
-                    onChange={(value) => {
-                      setSelectedWardName(value || null);
-                    }}
-                  />
-                </Grid>
-
-                {/* Section 4: Payment & Information */}
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="h6" sx={{ mt: 1.5, mb: 1.5 }}>
-                    Payment & Information
-                  </Typography>
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Select
-                    ref={paymentModeRef}
-                    label="Payment Mode"
-                    fullWidth
-                    required
-                    options={paymentModes}
-                    optionsLabel="name"
-                    optionsValue="id"
-                    onChange={(value) => {
-                      // The Select component with optionsValue="id" should already return just the ID
-                      // But handle both cases: if it's an object, extract the ID; if it's already an ID, use it
-                      const paymentModeId = (typeof value === 'object' && value !== null) ? value.id : value;
-                      setFormData({ ...formData, payment_mode_id: paymentModeId });
-                    }}
-                  />
-                </Grid>
-
-
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Select
-                    ref={informationSourceRef}
-                    label="Source of Information"
-                    fullWidth
-                    clearable
-                    options={informationSources}
-                    optionsLabel="name"
-                    optionsValue="id"
-                    onChange={(value) => setFormData({ ...formData, info_source_id: value })}
-                  />
-                </Grid>
-                {/* Section 5: Client Type */}
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="h6" sx={{ mt: 1.5, mb: 0.5 }}>
-                    Client Type
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                    Select all categories that apply to this client
-                  </Typography>
-                </Grid>
-
-                <Grid size={{ xs: 12 }}>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
-                    {[
-                      { key: 'is_student', label: 'Student', icon: '🎓' },
-                      { key: 'is_businessperson', label: 'Businessperson', icon: '💼' },
-                      { key: 'is_vip', label: 'Prestige', icon: '⭐' },
-                      { key: 'is_outreach', label: 'Outreach Client', icon: '🤝' },
-                      { key: 'is_employee', label: 'VIP', icon: '👔' },
-                    ].map(({ key, label, icon }) => (
-                      <Paper
-                        key={key}
-                        elevation={0}
-                        sx={{
-                          p: 1.5,
-                          borderRadius: 2,
-                          border: `2px solid ${formData[key] ? theme.palette.secondary.main : theme.palette.divider}`,
-                          backgroundColor: formData[key]
-                            ? alpha(theme.palette.secondary.main, 0.1)
-                            : theme.palette.background.paper,
-                          transition: 'all 0.2s ease',
-                          cursor: 'pointer',
-                          flex: { xs: '1 1 100%', sm: '1 1 auto' },
-                          minWidth: { sm: 140 },
-                          '&:hover': {
-                            borderColor: theme.palette.secondary.main,
-                            backgroundColor: alpha(theme.palette.secondary.main, 0.1),
-                            transform: 'translateY(-2px)',
-                            boxShadow: `0 4px 12px ${alpha(theme.palette.secondary.main, 0.2)}`,
-                          },
-                        }}
-                        onClick={() =>
-                          setFormData({ ...formData, [key]: !formData[key] })
-                        }
-                      >
-                        <FormControlLabel
-                          control={
-                            <Checkbox
-                              checked={formData[key]}
-                              onChange={(e) =>
-                                setFormData({ ...formData, [key]: e.target.checked })
-                              }
-                              sx={{
-                                color: theme.palette.secondary.main,
-                                '&.Mui-checked': {
-                                  color: theme.palette.secondary.main,
-                                },
-                              }}
-                            />
-                          }
-                          label={
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Typography component="span" sx={{ fontSize: 18 }}>
-                                {icon}
-                              </Typography>
-                              <Typography variant="body2" fontWeight={600}>
-                                {label}
-                              </Typography>
-                            </Box>
-                          }
-                          sx={{ m: 0 }}
-                        />
-                      </Paper>
-                    ))}
-                  </Stack>
-                </Grid>
+                  }}
+                  helperText={
+                    formData.date_of_birth
+                      ? "Auto-calculated from date of birth"
+                      : "Enter age to auto-calculate date of birth"
+                  }
+                />
               </Grid>
-            </CardContent>
 
-            {/* Submit Button */}
-            <Box
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={nationalIdRef}
+                  label="National ID"
+                  fullWidth
+                  onChange={(value) =>
+                    setFormData({ ...formData, national_id: value })
+                  }
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Select
+                  ref={occupationRef}
+                  label="Occupation"
+                  fullWidth
+                  clearable
+                  options={occupations}
+                  optionsLabel="name"
+                  optionsValue="name"
+                  onChange={(value) =>
+                    setFormData({ ...formData, occupation: value })
+                  }
+                />
+              </Grid>
+
+              {/* Section 2: Contact Information */}
+              <Grid size={{ xs: 12 }}>
+                <Typography variant="h6" sx={{ mt: 1.5, mb: 1.5 }}>
+                  Contact Information
+                </Typography>
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={phoneRef}
+                  label="Phone Number"
+                  fullWidth
+                  required
+                  type="tel"
+                  rules={[validationRules.requiredPhone]}
+                  onChange={(value) => setFormData({ ...formData, phone: value })}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={emailRef}
+                  label="Email Address"
+                  fullWidth
+                  type="email"
+                  rules={[validationRules.optionalEmail]}
+                  onChange={(value) => setFormData({ ...formData, email: value })}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <TextField
+                  ref={addressRef}
+                  label="Address"
+                  fullWidth
+                  multiline
+                  rows={3}
+                  onChange={(value) =>
+                    setFormData({ ...formData, address: value })
+                  }
+                />
+              </Grid>
+
+              {/* Section 3: Location Details */}
+              <Grid size={{ xs: 12 }}>
+                <Typography variant="h6" sx={{ mt: 1.5, mb: 1.5 }}>
+                  Location Details (Tanzania)
+                </Typography>
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Select
+                  ref={regionRef}
+                  label="Region"
+                  fullWidth
+                  clearable
+                  value={selectedRegionName}
+                  options={staticRegions}
+                  optionsLabel="name"
+                  optionsValue="name"
+                  placeholder="Select a region (optional)"
+                  onChange={(value) => {
+                    setSelectedRegionName(value || null);
+                    setSelectedDistrictName(null);
+                    setSelectedWardName(null);
+                  }}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Select
+                  ref={districtRef}
+                  label="District"
+                  fullWidth
+                  clearable
+                  disabled={!selectedRegionName || availableDistricts.length === 0}
+                  value={selectedDistrictName}
+                  options={availableDistricts}
+                  optionsLabel="name"
+                  optionsValue="name"
+                  placeholder={
+                    !selectedRegionName
+                      ? "Select a region first"
+                      : availableDistricts.length === 0
+                        ? "No districts available for this region"
+                        : "Select a district (optional)"
+                  }
+                  onChange={(value) => {
+                    setSelectedDistrictName(value || null);
+                    setSelectedWardName(null);
+                  }}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Select
+                  ref={wardRef}
+                  label="Ward"
+                  fullWidth
+                  clearable
+                  disabled={!selectedDistrictName || availableWards.length === 0}
+                  value={selectedWardName}
+                  options={availableWards}
+                  optionsLabel="name"
+                  optionsValue="name"
+                  placeholder={
+                    !selectedDistrictName
+                      ? "Select a district first"
+                      : availableWards.length === 0
+                        ? "No wards available for this district"
+                        : "Select a ward (optional)"
+                  }
+                  onChange={(value) => {
+                    setSelectedWardName(value || null);
+                  }}
+                />
+              </Grid>
+
+              {/* Section 4: Payment & Information */}
+              <Grid size={{ xs: 12 }}>
+                <Typography variant="h6" sx={{ mt: 1.5, mb: 1.5 }}>
+                  Payment & Information
+                </Typography>
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Select
+                  ref={paymentModeRef}
+                  label="Payment Mode"
+                  fullWidth
+                  required
+                  options={paymentModes}
+                  optionsLabel="name"
+                  optionsValue="id"
+                  onChange={(value) => {
+                    // The Select component with optionsValue="id" should already return just the ID
+                    // But handle both cases: if it's an object, extract the ID; if it's already an ID, use it
+                    const paymentModeId = (typeof value === 'object' && value !== null) ? value.id : value;
+                    setFormData({ ...formData, payment_mode_id: paymentModeId });
+                  }}
+                />
+              </Grid>
+
+
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Select
+                  ref={informationSourceRef}
+                  label="Source of Information"
+                  fullWidth
+                  clearable
+                  options={informationSources}
+                  optionsLabel="name"
+                  optionsValue="id"
+                  onChange={(value) => setFormData({ ...formData, info_source_id: value })}
+                />
+              </Grid>
+              {/* Section 5: Client Type */}
+              <Grid size={{ xs: 12 }}>
+                <Typography variant="h6" sx={{ mt: 1.5, mb: 0.5 }}>
+                  Client Type
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  Select all categories that apply to this client
+                </Typography>
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
+                  {[
+                    { key: 'is_student', label: 'Student', icon: '🎓' },
+                    { key: 'is_businessperson', label: 'Businessperson', icon: '💼' },
+                    { key: 'is_vip', label: 'Prestige', icon: '⭐' },
+                    { key: 'is_outreach', label: 'Outreach Client', icon: '🤝' },
+                    { key: 'is_employee', label: 'VIP', icon: '👔' },
+                  ].map(({ key, label, icon }) => (
+                    <Paper
+                      key={key}
+                      elevation={0}
+                      sx={{
+                        p: 1.5,
+                        borderRadius: 2,
+                        border: `2px solid ${formData[key] ? theme.palette.secondary.main : theme.palette.divider}`,
+                        backgroundColor: formData[key]
+                          ? alpha(theme.palette.secondary.main, 0.1)
+                          : theme.palette.background.paper,
+                        transition: 'all 0.2s ease',
+                        cursor: 'pointer',
+                        flex: { xs: '1 1 100%', sm: '1 1 auto' },
+                        minWidth: { sm: 140 },
+                        '&:hover': {
+                          borderColor: theme.palette.secondary.main,
+                          backgroundColor: alpha(theme.palette.secondary.main, 0.1),
+                          transform: 'translateY(-2px)',
+                          boxShadow: `0 4px 12px ${alpha(theme.palette.secondary.main, 0.2)}`,
+                        },
+                      }}
+                      onClick={() =>
+                        setFormData({ ...formData, [key]: !formData[key] })
+                      }
+                    >
+                      <FormControlLabel
+                        control={
+                          <Checkbox
+                            checked={formData[key]}
+                            onChange={(e) =>
+                              setFormData({ ...formData, [key]: e.target.checked })
+                            }
+                            sx={{
+                              color: theme.palette.secondary.main,
+                              '&.Mui-checked': {
+                                color: theme.palette.secondary.main,
+                              },
+                            }}
+                          />
+                        }
+                        label={
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Typography component="span" sx={{ fontSize: 18 }}>
+                              {icon}
+                            </Typography>
+                            <Typography variant="body2" fontWeight={600}>
+                              {label}
+                            </Typography>
+                          </Box>
+                        }
+                        sx={{ m: 0 }}
+                      />
+                    </Paper>
+                  ))}
+                </Stack>
+              </Grid>
+            </Grid>
+          </CardContent>
+
+          {/* Submit Button */}
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'center',
+              p: 2,
+              pt: 1.5,
+              borderTop: `1px solid ${theme.palette.divider}`,
+            }}
+          >
+            <Button
+              variant="contained"
+              onClick={handleSubmit}
+              disabled={loading}
+              startIcon={loading ? null : <CheckCircleIcon />}
+              size="large"
               sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                p: 2,
-                pt: 1.5,
-                borderTop: `1px solid ${theme.palette.divider}`,
+                minWidth: 220,
+                textTransform: 'none',
+                fontWeight: 600,
+                py: 1.5,
+                px: 5,
+                fontSize: '1rem',
+                borderRadius: 2,
+                boxShadow: `0 4px 14px ${alpha(theme.palette.primary.main, 0.4)}`,
+                '&:hover': {
+                  boxShadow: `0 6px 20px ${alpha(theme.palette.primary.main, 0.5)}`,
+                },
               }}
             >
-              <Button
-                variant="contained"
-                onClick={handleSubmit}
-                disabled={loading}
-                startIcon={loading ? null : <CheckCircleIcon />}
-                size="large"
-                sx={{
-                  minWidth: 220,
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  py: 1.5,
-                  px: 5,
-                  fontSize: '1rem',
-                  borderRadius: 2,
-                  boxShadow: `0 4px 14px ${alpha(theme.palette.primary.main, 0.4)}`,
-                  '&:hover': {
-                    boxShadow: `0 6px 20px ${alpha(theme.palette.primary.main, 0.5)}`,
-                  },
-                }}
-              >
-                {loading ? "Registering Patient..." : "Register Patient"}
-              </Button>
-            </Box>
-          </Card>
-        </Form>
-      </Container>
+              {loading ? "Registering Patient..." : "Register Patient"}
+            </Button>
+          </Box>
+        </Card>
+      </Form>
     </Page>
   );
 };

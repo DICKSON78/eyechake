@@ -36,6 +36,7 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "../../../hooks";
 import { formatError, hasReportAccess } from "../../../helpers";
 import { downloadHTMLAsPDF } from "../../../helpers/pdfDownload";
+import { saveMonthlyReport } from "../../../helpers/employeeReports";
 
 const CashierMonthlyReport = () => {
   const addToast = useToast();
@@ -48,7 +49,7 @@ const CashierMonthlyReport = () => {
     const privileges = user.privileges || {};
     
     // Admins have access to all pages without checking privileges
-    const isAdmin = user.role === "Admin" || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
+    const isAdmin = ["Admin", "Director"].includes(user.role) || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
     
     if (!isAdmin && !hasReportAccess(privileges, 'payment_center', 'cashier_monthly_report')) {
       addToast({ 
@@ -309,29 +310,22 @@ const CashierMonthlyReport = () => {
     try {
       const reportData = {
         ...formData,
-        _report_type: "cashier_monthly_report",
         dateFilter,
         selectedDate: selectedDate?.toISOString(),
         startDate: startDate?.toISOString(),
         endDate: endDate?.toISOString(),
       };
 
-      const payload = {
-        report_type: "Monthly",
-        report_date: startDate ? startDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-        end_date: endDate ? endDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-        activities_completed: JSON.stringify(reportData),
-        achievements: formData.totalSales || "",
+      const id = await saveMonthlyReport({
+        id: currentReportId,
+        type: "cashier_monthly_report",
+        form: reportData,
+        startDate,
+        endDate,
+        achievements: String(formData.totalSales || ""),
         additional_notes: formData.observations?.join("\n") || "",
-      };
-
-      let response;
-      if (currentReportId) {
-        response = await window.axios.put(`api/employee-reports/${currentReportId}`, payload);
-      } else {
-        response = await window.axios.post("api/employee-reports", payload);
-        setCurrentReportId(response?.data?.data?.id);
-      }
+      });
+      setCurrentReportId(id);
 
       loadSavedReports();
       addToast({

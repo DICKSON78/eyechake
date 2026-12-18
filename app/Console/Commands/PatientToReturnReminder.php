@@ -46,7 +46,7 @@ class PatientToReturnReminder extends Command
                 $days = Carbon::parse($record->to_return_date)->diffInDays($today);
 
                 if ($days == 1) {
-                    $clinic = $record->creator?->clinic;
+                    $clinic = $record->clinic;
 
                     if ($clinic) {
                         $send_messages = Preference::where('clinic_id', $clinic->id)

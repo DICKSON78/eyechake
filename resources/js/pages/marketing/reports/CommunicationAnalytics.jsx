@@ -27,7 +27,7 @@ const CommunicationAnalytics = () => {
   useEffect(() => {
     const user = window.user || {};
     const privileges = user.privileges || {};
-    const isAdmin = user.role === "Admin" || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
+    const isAdmin = ["Admin", "Director"].includes(user.role) || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
     if (!isAdmin && !hasReportAccess(privileges, "marketing", "communication_analytics_report")) {
       addToast({ message: "You do not have access to this report.", severity: "error" });
       navigate("/marketing/dashboard");

@@ -25,9 +25,34 @@ class SalesManagementDashboardController extends Controller
 
             $user = $request->user();
             
-            // Check access permissions
+            // Check access permissions - allow Sales Manager and Sales roles
             $privArray = is_object($user->privileges ?? null) ? (array) $user->privileges : (is_array($user->privileges ?? null) ? $user->privileges : []);
-            if (!$user || (!$user->is_admin && !in_array($user->role, ['Admin', 'Director', 'Sales Manager', 'Sales']) && empty($privArray['sales_management']) && empty($privArray['sales_center']))) {
+            
+            // Debug logging for user permissions
+            \Log::info('Sales Dashboard Access Attempt', [
+                'user_id' => $user->id ?? null,
+                'user_name' => ($user->first_name ?? '') . ' ' . ($user->last_name ?? ''),
+                'user_role' => $user->role ?? null,
+                'user_is_admin' => $user->is_admin ?? false,
+                'user_privileges' => $user->privileges ?? null,
+                'priv_array' => $privArray ?? [],
+                'has_sales_center' => !empty($privArray['sales_center']),
+                'has_sales_management' => !empty($privArray['sales_management']),
+                'in_allowed_roles' => in_array($user->role, ['Admin', 'Director', 'Sales Manager', 'Sales']),
+            ]);
+            
+            // Allow access if: Admin OR (allowed role AND has sales_center OR sales_management privilege)
+            $hasRequiredPrivilege = !empty($privArray['sales_management']) || !empty($privArray['sales_center']);
+            $hasAllowedRole = in_array($user->role, ['Admin', 'Director', 'Sales Manager', 'Sales']);
+            
+            if (!$user || (!$user->canManageClinics() && (!$hasAllowedRole || !$hasRequiredPrivilege))) {
+                \Log::warning('Sales Dashboard Access Denied', [
+                    'user_id' => $user->id ?? null,
+                    'user_role' => $user->role ?? null,
+                    'has_allowed_role' => $hasAllowedRole,
+                    'has_required_privilege' => $hasRequiredPrivilege,
+                    'reason' => 'Not in allowed roles or missing sales privileges'
+                ]);
                 return $this->sendResponse(null, Response::HTTP_FORBIDDEN, 'Access denied');
             }
             
@@ -71,9 +96,7 @@ class SalesManagementDashboardController extends Controller
                     ->where('amount', '>', 0);
                 
                 if ($clinic_id) {
-                    $totalSalesQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $totalSalesQuery->where('patient_item_bills.clinic_id', $clinic_id);
                 }
                 
                 // Use net amount (amount - discount) to match real sales
@@ -92,9 +115,7 @@ class SalesManagementDashboardController extends Controller
                     ->where('amount', '>', 0);
                 
                 if ($clinic_id) {
-                    $salesTodayQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $salesTodayQuery->where('patient_item_bills.clinic_id', $clinic_id);
                 }
                 
                 // Use net amount (amount - discount) to match real sales
@@ -116,9 +137,7 @@ class SalesManagementDashboardController extends Controller
                     ->where('amount', '>', 0);
                 
                 if ($clinic_id) {
-                    $transactionsQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $transactionsQuery->where('patient_item_bills.clinic_id', $clinic_id);
                 }
                 
                 $data['summary']['total_transactions'] = $transactionsQuery->count();
@@ -140,10 +159,11 @@ class SalesManagementDashboardController extends Controller
                 })
                 ->pluck('target', 'kpi_id');
 
-            $salesTarget = $targets['revenue_generated'] ?? 5000000;
+            // No target set means no target: never an invented one.
+            $salesTarget = (float) ($targets['revenue_generated'] ?? 0);
 
             // Calculate sales performance percentage
-            $salesPerformance = $data['summary']['total_sales'] > 0 
+            $salesPerformance = $data['summary']['total_sales'] > 0 && $salesTarget > 0
                 ? (($data['summary']['total_sales'] / $salesTarget) * 100) 
                 : 0;
 
@@ -159,9 +179,7 @@ class SalesManagementDashboardController extends Controller
                     ->where('amount', '>', 0);
                 
                 if ($clinic_id) {
-                    $itemsSoldQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $itemsSoldQuery->where('patient_item_bills.clinic_id', $clinic_id);
                 }
                 
                 $data['summary']['items_sold'] = $itemsSoldQuery->count() ?? 0;
@@ -179,9 +197,7 @@ class SalesManagementDashboardController extends Controller
                     ->where('discount', '>', 0);
                 
                 if ($clinic_id) {
-                    $discountsQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $discountsQuery->where('patient_item_bills.clinic_id', $clinic_id);
                 }
                 
                 $data['summary']['total_discounts'] = (float) ($discountsQuery->sum('discount') ?? 0);
@@ -201,9 +217,7 @@ class SalesManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $salesQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $salesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $sales = $salesQuery->sum('amount') ?? 0;
@@ -234,9 +248,7 @@ class SalesManagementDashboardController extends Controller
                         ->whereDate('created_at', $dateStr);
                     
                     if ($clinic_id) {
-                        $clientsConsultedQuery->whereHas('payment_cache_item.creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $clientsConsultedQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $clientsConsulted = $clientsConsultedQuery
@@ -255,9 +267,7 @@ class SalesManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $successfulSalesQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $successfulSalesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $successfulSales = $successfulSalesQuery->count();
@@ -296,9 +306,7 @@ class SalesManagementDashboardController extends Controller
                         ->whereDate('served_at', $dateStr);
                     
                     if ($clinic_id) {
-                        $pharmacyItemsQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $pharmacyItemsQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $pharmacyItems = $pharmacyItemsQuery->sum('quantity') ?? 0;
@@ -326,9 +334,7 @@ class SalesManagementDashboardController extends Controller
                     ->where('served_at', '<=', $end_date . ' 23:59:59');
                 
                 if ($clinic_id) {
-                    $salesByCategoryQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $salesByCategoryQuery->where('patient_payment_cache_items.clinic_id', $clinic_id);
                 }
                 
                 $data['statistics']['sales_by_category'] = $salesByCategoryQuery
@@ -361,9 +367,7 @@ class SalesManagementDashboardController extends Controller
                     ->where('patient_item_payments.amount', '>', 0);
                 
                 if ($clinic_id) {
-                    $topCustomersQuery->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $topCustomersQuery->where('patient_item_payments.clinic_id', $clinic_id);
                 }
                 
                 $data['statistics']['top_customers'] = $topCustomersQuery

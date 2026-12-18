@@ -1,206 +1,175 @@
-# EyeChake Deployment Instructions
+# EyeChake Deployment Instructions (Namecheap, no Docker)
 
-## 🚀 Quick Deployment Guide
+The application **and** its MySQL database both live on Namecheap. Contabo is no longer
+part of the runtime: `DB_HOST=127.0.0.1` on the Namecheap account. Nothing in this project
+requires Docker.
 
-### Prerequisites
-- Docker & Docker Compose installed
-- Git installed
-- PHP 8.1+ (for non-Docker deployment)
-- MySQL/MariaDB database
-- Nginx (for production)
+## Prepared migration files (already in this repo)
 
-### 📋 Deployment Steps
+| File | Purpose |
+| --- | --- |
+| `sikaf_contabo_live_2026-11-29.sql.gz` | Fresh dump pulled from the live Contabo database (77 tables, 19 users, 10,675 patients, 19,032 consultations) to import into Namecheap MySQL |
+| `public/build/` | Production React/Vite assets, already built |
+| `.env.production` | Production template pointing at local Namecheap MySQL |
+| `.env.server` | Same, for VPS-style installs |
 
-#### Option 1: Docker Deployment (Recommended)
+The build was created with `npm run build`; `public/hot` was removed so Laravel serves
+`public/build/manifest.json` instead of the Vite dev server.
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/GhostWire619/eyechake.git
-   cd eyechake
-   ```
+## Requirements on Namecheap
 
-2. **Set up environment**
-   ```bash
-   cp .env.production .env
-   # Edit .env with your database credentials
-   ```
+- PHP 8.0.2+ (8.1/8.2 recommended) with `pdo_mysql`, `mbstring`, `xml`, `curl`, `zip`, `gd`
+- Composer (or upload a locally built `vendor/` directory)
+- MySQL 5.7+ / MariaDB on the same hosting account
+- SSH access is strongly recommended (needed for `php artisan` commands)
+- Document root must be the Laravel `public/` directory
 
-3. **Run deployment script**
-   ```bash
-   chmod +x docker-deploy.sh
-   ./docker-deploy.sh
-   ```
+## Option A — Namecheap shared hosting (cPanel)
 
-4. **Access the application**
-   - URL: http://localhost:8074
-   - Default admin: tech / yourpassword
+### 1. Create the database
 
-#### Option 2: Traditional Deployment
+In cPanel → **MySQL Databases**:
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/GhostWire619/eyechake.git
-   cd eyechake
-   ```
+1. Create a database (cPanel prefixes the name, e.g. `namecheap_sikaf`).
+2. Create a user with a strong password.
+3. Add the user to the database with **ALL PRIVILEGES**.
+4. Write down the full prefixed database name, user and password.
 
-2. **Install dependencies**
-   ```bash
-   composer install --no-dev --optimize-autoloader
-   npm install && npm run build
-   ```
+### 2. Import the data
 
-3. **Set up environment**
-   ```bash
-   cp .env.production .env
-   # Edit .env with your database credentials
-   ```
+Upload `sikaf_contabo_live_2026-11-29.sql.gz` and import it with **phpMyAdmin**
+(select the new database → Import), or via SSH:
 
-4. **Run deployment script**
-   ```bash
-   chmod +x deploy.sh
-   ./deploy.sh
-   ```
-
-### 🔧 Configuration
-
-#### Database Setup
-```sql
-CREATE DATABASE sikaf;
-CREATE USER 'isaac'@'%' IDENTIFIED BY 'Isaac@2025';
-GRANT ALL PRIVILEGES ON sikaf.* TO 'isaac'@'%';
-FLUSH PRIVILEGES;
-```
-
-#### Environment Variables
-Key variables to configure in `.env`:
-- `APP_URL` - Your application URL
-- `DB_HOST` - Database host
-- `DB_DATABASE` - Database name
-- `DB_USERNAME` - Database username
-- `DB_PASSWORD` - Database password
-
-### 🐳 Docker Services
-
-The application uses these Docker services:
-- **app** - PHP application (port 8074)
-- **db** - MySQL database
-- **nginx** - Web server
-- **redis** - Caching (optional)
-
-### 📊 Features Deployed
-
-✅ **CRM Reports**
-- CRM Report Card with real API data
-- Marketing Contact Analytics
-- Lead Conversion Report
-
-✅ **Optometry Reports**
-- Optometry Performance Report Card
-- Real charts with filter functionality
-- Professional dashboard design
-
-✅ **Sales Reports**
-- Sales Performance Report Card
-- Period filters (7 days, 30 days, custom weeks)
-- Automatic data refresh
-
-✅ **Access Control**
-- Updated privileges for Optometry and Sales reports
-- Role-based access control
-- Security improvements
-
-✅ **Performance Enhancements**
-- WebSocket cleanup fixes
-- Cash available calculation (payments - expenses)
-- Optimized chart rendering
-
-### 🔍 Troubleshooting
-
-#### Common Issues
-
-1. **Permission Denied**
-   ```bash
-   sudo chown -R www-data:www-data /var/www/eyechake
-   sudo chmod -R 755 /var/www/eyechake
-   ```
-
-2. **Database Connection Failed**
-   - Check database credentials in `.env`
-   - Ensure database server is running
-   - Verify database exists
-
-3. **Application Not Loading**
-   ```bash
-   # Check logs
-   docker logs eyechake_app
-   
-   # Clear caches
-   php artisan cache:clear
-   php artisan config:clear
-   ```
-
-4. **WebSocket Issues**
-   - Check WebSocket configuration
-   - Verify port 6001 is available
-   - Check firewall settings
-
-#### Health Checks
-
-1. **Application Health**
-   ```bash
-   curl http://localhost:8074/api/health
-   ```
-
-2. **Database Connection**
-   ```bash
-   php artisan tinker
-   >>> DB::connection()->getPdo();
-   ```
-
-3. **WebSocket Status**
-   ```bash
-   curl http://localhost:6001
-   ```
-
-### 🔄 Updates and Maintenance
-
-#### Updating the Application
 ```bash
-git pull origin master
-./deploy.sh  # or ./docker-deploy.sh
+gunzip -c sikaf_contabo_live_2026-11-29.sql.gz | mysql -u <db_user> -p <db_name>
 ```
 
-#### Backup Strategy
-- Daily database backups
-- Weekly file system backups
-- Version control with Git tags
+The dump contains no `CREATE DATABASE`/`USE` statements, so it imports into any name.
 
-#### Monitoring
-- Application logs: `storage/logs/laravel.log`
-- Docker logs: `docker logs eyechake_app`
-- Nginx logs: `/var/log/nginx/`
+### 3. Upload the application
 
-### 📞 Support
+Preferred: upload the whole project to a folder outside `public_html`, e.g. `~/eyechake`,
+then change the domain's document root to `~/eyechake/public` (cPanel → Domains →
+Document Root, if available).
 
-For deployment issues:
-1. Check the troubleshooting section
-2. Review application logs
-3. Verify environment configuration
-4. Test database connectivity
+If the document root cannot be changed:
 
-### 🎯 Post-Deployment Checklist
+1. Upload the project to `~/eyechake`.
+2. Copy the contents of `~/eyechake/public/` into `~/public_html/`.
+3. Edit `~/public_html/index.php` so the two paths point at the uploaded project:
 
-- [ ] Application loads correctly
-- [ ] Database connection works
-- [ ] Users can log in
-- [ ] Reports display correctly
-- [ ] WebSocket functionality works
-- [ ] File uploads work
-- [ ] Email notifications send
-- [ ] Backup system is configured
-- [ ] Monitoring is set up
-- [ ] SSL certificate is installed (for production)
+```php
+require __DIR__.'/../eyechake/vendor/autoload.php';
+$app = require_once __DIR__.'/../eyechake/bootstrap/app.php';
+```
 
----
+4. Copy `~/eyechake/public/.htaccess` to `~/public_html/.htaccess` (keep it!).
 
-**🚀 Your EyeChake application is now ready for production!**
+### 4. Configure the environment
+
+```bash
+cd ~/eyechake
+cp .env.production .env
+```
+
+Edit `.env` and set:
+
+```dotenv
+APP_ENV=production
+APP_URL=https://sikafeyecare.com
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=<full prefixed database name>
+DB_USERNAME=<full prefixed user name>
+DB_PASSWORD=<strong password>
+```
+
+Shared hosting usually cannot run long-lived queue workers. If you cannot run a worker,
+set `QUEUE_CONNECTION=sync` in `.env` so mail/background jobs are processed inline.
+The scheduler can still run through cPanel cron (see below).
+
+### 5. Install dependencies and finalize
+
+With SSH + Composer:
+
+```bash
+cd ~/eyechake
+composer install --no-dev --optimize-autoloader
+chmod -R 775 storage bootstrap/cache
+php artisan migrate --force
+php artisan storage:link
+php artisan optimize
+```
+
+Without Composer: run `composer install --no-dev --optimize-autoloader` locally, upload
+the resulting `vendor/` folder, then run the `php artisan` commands over SSH. If SSH is
+unavailable, ask Namecheap support how to run one-off PHP scripts; do **not** run seeders.
+
+> Never run `db:seed` on this database — seeders overwrite users and privileges.
+
+### 6. DNS and SSL
+
+In Namecheap → Domain List → **Manage DNS**, point the `@` and `www` A records to the IP
+given by Namecheap for your hosting package. Remove the old `62.171.159.62` record.
+Enable the free SSL certificate (AutoSSL / Let's Encrypt) and force HTTPS.
+
+## Option B — Namecheap VPS / Cloud
+
+Use the same dump and `.env.server` (again: `DB_HOST=127.0.0.1`), then follow
+`NAMECHEAP_SETUP.md`. In short:
+
+```bash
+sudo apt update
+sudo apt install -y php8.3-fpm php8.3-mysql php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip \
+    mysql-server nginx composer git supervisor
+git clone https://github.com/GhostWire619/eyechake.git /var/www/eyechake
+cd /var/www/eyechake
+composer install --no-dev --optimize-autoloader
+npm ci --legacy-peer-deps && npm run build
+cp .env.server .env          # edit DB_* and APP_URL
+gunzip -c sikaf_contabo_live_2026-11-29.sql.gz | mysql -u <user> -p <db>
+php artisan migrate --force
+php artisan storage:link
+php artisan optimize
+sudo chown -R www-data:www-data storage bootstrap/cache
+sudo systemctl reload nginx
+```
+
+The example Nginx config is in `nginx.conf`; its document root is `/var/www/eyechake/public`.
+`./deploy.sh` automates later updates on a VPS (it never runs seeders).
+
+## Background services
+
+VPS: queue worker and scheduler examples are in `NAMECHEAP_SETUP.md` (Supervisor + cron).
+
+Shared hosting: add one cPanel cron entry:
+
+```
+* * * * * cd /home/<cpanel-user>/eyechake && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
+```
+
+Long-running `queue:work` processes are normally blocked on shared hosting; use
+`QUEUE_CONNECTION=sync` there.
+
+## Verify after migration
+
+```bash
+curl https://sikafeyecare.com/api/health
+# expect: {"status":"healthy","database":"connected",...}
+```
+
+Checklist:
+
+- [ ] `/api/health` reports `database: connected`
+- [ ] `/login` loads and `tech` / `tech` works (change this password immediately after go-live)
+- [ ] Dashboards/reports show data
+- [ ] File uploads and PDF generation work
+- [ ] DNS A records point to Namecheap, old Contabo record removed
+- [ ] SSL active and HTTPS forced
+- [ ] Backups configured (`./backup_sikaf.sh` uses the Namecheap DB credentials in `.env`)
+
+## Rollback
+
+Keep the Contabo server and the dump untouched until every checklist item passes. To roll
+back DNS, point the A records back to the previous IP. No data is deleted from Contabo by
+this repository.

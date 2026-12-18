@@ -37,6 +37,7 @@ import { useToast } from "../../../hooks";
 import usePrivilege from "../../../hooks/usePrivilege";
 import { formatError } from "../../../helpers";
 import { downloadHTMLAsPDF } from "../../../helpers/pdfDownload";
+import { saveMonthlyReport } from "../../../helpers/employeeReports";
 
 const ReceptionistMonthlyReport = () => {
   const addToast = useToast();
@@ -225,30 +226,14 @@ const ReceptionistMonthlyReport = () => {
         endDate: endDate?.toISOString(),
       };
 
-      let apiId = currentReportId;
-      if (currentReportId) {
-        await window.axios.put(`api/employee-reports/${currentReportId}`, {
-          report_type: "Monthly",
-          report_date: startDate ? startDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          end_date: endDate ? endDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          activities_completed: JSON.stringify({ ...reportData, _report_type: "receptionist_monthly_report" }),
-          achievements: "",
-          additional_notes: "",
-        });
-      } else {
-        const res = await window.axios.post("api/employee-reports", {
-          report_type: "Monthly",
-          report_date: startDate ? startDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          end_date: endDate ? endDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          activities_completed: JSON.stringify({ ...reportData, _report_type: "receptionist_monthly_report" }),
-          achievements: "",
-          additional_notes: "",
-        });
-        apiId = res?.data?.data?.id;
-        setCurrentReportId(apiId);
-      }
-
-      setCurrentReportId(reportId);
+      const id = await saveMonthlyReport({
+        id: currentReportId,
+        type: "receptionist_monthly_report",
+        form: reportData,
+        startDate,
+        endDate,
+      });
+      setCurrentReportId(id);
       loadSavedReports();
 
       addToast({

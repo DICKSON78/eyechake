@@ -48,7 +48,7 @@ class PatientsToReturnController extends Controller
                 ->whereNotNull('consultations.to_return_date')
                 ->whereBetween('consultations.to_return_date', [$start_date, $end_date])
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->where('creators.clinic_id', $clinic_id);
+                    $q->where('consultations.clinic_id', $clinic_id);
                 })
                 ->select([
                     'consultations.id as consultation_id',

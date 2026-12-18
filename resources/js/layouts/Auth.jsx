@@ -11,6 +11,7 @@ import Button from "@mui/material/Button";
 import { usePost } from "../hooks";
 import { formatError } from "../helpers";
 import { getDefaultRoute } from "../helpers/privileges";
+import { clearActiveClinic } from "../helpers/activeClinic";
 
 // Use clinic logo from public folder for reliable serving
 const publicLogoUrl = "/logo.png";
@@ -30,11 +31,21 @@ const Auth = () => {
 
   useEffect(() => {
     document.title = `Login - ${window.APP_NAME}`;
+    
+    // Check if user is already logged in
+    const token = localStorage.getItem('token');
+    if (token) {
+      // User is already logged in, redirect to dashboard
+      const defaultRoute = getDefaultRoute({});
+      navigate(defaultRoute, { replace: true });
+      return;
+    }
   }, []);
 
   useEffect(() => {
     if (data && data.data && data.data.user && data.data.token) {
       window.user = data.data.user;
+      clearActiveClinic();
       window.localStorage.removeItem("token");
       window.localStorage.setItem("token", data.data.token);
 

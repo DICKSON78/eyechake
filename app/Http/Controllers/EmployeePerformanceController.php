@@ -166,7 +166,9 @@ class EmployeePerformanceController extends Controller
             $tasksScore = min(($tasksCompleted / 20) * 10, 10); // Normalize to 20 tasks = 10 points
 
             // Expenses efficiency weight: 5% (lower is better, so inverse)
-            $expenseScore = max(0, 5 - (($expensesManaged / 100000) * 5)); // Normalize
+            // Only for someone with recorded work: an employee who did nothing gets 0, not 5.
+            $hasWork = $totalSales > 0 || $transactionCount > 0 || $itemsServed > 0 || $consultationsCount > 0 || $tasksCompleted > 0;
+            $expenseScore = $hasWork ? max(0, 5 - (($expensesManaged / 100000) * 5)) : 0; // Normalize
 
             $performanceScore = $salesScore + $transactionScore + $itemsScore + $consultationScore + $tasksScore + $expenseScore;
             $performanceScore = min($performanceScore, $maxScore);

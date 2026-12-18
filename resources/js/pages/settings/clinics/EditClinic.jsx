@@ -12,6 +12,8 @@ import {
 import Form from "../../../components/Form";
 import TextField from "../../../components/TextField";
 
+import SmsAccountFields from "./SmsAccountFields";
+
 import { usePatch, useToast } from "../../../hooks";
 import { formatError } from "../../../helpers";
 
@@ -30,6 +32,7 @@ const EditClinic = ({ item, modal, fetchClinics }) => {
     email: item.email,
     address: item.address,
     status: item.status,
+    macksms_sender_id: item.macksms_sender_id,
   });
 
   const { data, loading, error, handlePatch } = usePatch(
@@ -149,6 +152,10 @@ const EditClinic = ({ item, modal, fetchClinics }) => {
                 label="Active"
               />
             </Grid>
+            <SmsAccountFields
+              clinic={item}
+              onChange={(values) => setFormData({ ...formData, ...values })}
+            />
           </Grid>
         </Form>
       </CardContent>

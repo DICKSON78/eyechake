@@ -20,7 +20,8 @@ import Navbar from "../../Navbar";
 import Footer from "../../Footer";
 import Form from "../../components/Form";
 import TextField from "../../components/TextField";
-import { usePost, useToast } from "../../hooks";
+import Select from "../../components/Select";
+import { useFetch, usePost, useToast } from "../../hooks";
 import { formatError, getValidationRules } from "../../helpers";
 
 const validationRules = getValidationRules();
@@ -28,17 +29,32 @@ const validationRules = getValidationRules();
 const Appointment = () => {
   const addToast = useToast();
   const formRef = useRef();
+  const branchRef = useRef(); // the form only checks required fields that have a ref
 
   const [formData, setFormData] = useState({
     first_name: "",
     last_name: "",
     phone: "",
     message: "",
+    clinic_id: undefined,
   });
 
   const [submitted, setSubmitted] = useState(false);
 
   const { data, loading, error, handlePost } = usePost("api/appointments", formData);
+
+  // Visitors choose a branch only when there is more than one.
+  const { data: clinics } = useFetch(
+    "api/public/clinics",
+    null,
+    true,
+    [],
+    (response) =>
+      response.data.data.map((clinic) => ({
+        ...clinic,
+        label: clinic.address ? `${clinic.name} (${clinic.address})` : clinic.name,
+      }))
+  );
 
   useEffect(() => {
     document.title = `Book Appointment - SIKAF Eye Care`;
@@ -54,6 +70,7 @@ const Appointment = () => {
         last_name: "",
         phone: "",
         message: "",
+        clinic_id: undefined,
       });
       if (formRef.current) {
         formRef.current.clear();
@@ -221,6 +238,24 @@ const Appointment = () => {
                       }}
                     />
                   </Grid>
+
+                  {clinics.length > 1 ? (
+                    <Grid size={{ xs: 12 }}>
+                      <Select
+                        ref={branchRef}
+                        label="Branch"
+                        fullWidth
+                        required
+                        options={clinics}
+                        optionsLabel="label"
+                        optionsValue="id"
+                        value={formData.clinic_id}
+                        onChange={(value) =>
+                          setFormData((current) => ({ ...current, clinic_id: value }))
+                        }
+                      />
+                    </Grid>
+                  ) : null}
 
                   {/* Additional Message */}
                   <Grid size={{ xs: 12 }}>

@@ -38,9 +38,7 @@ class EmployeeSalesPerformanceController extends Controller
         // Initiated deals: Items created by this employee (items added to patient carts)
         $initiatedDeals = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('payment_cache.check_in.creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('created_by', $employeeId)
             ->whereDate('created_at', '>=', $start_date)
@@ -54,9 +52,7 @@ class EmployeeSalesPerformanceController extends Controller
         // Closed deals: Payments created by this employee
         $closedPayments = PatientItemPayment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('created_by', $employeeId)
             ->whereDate('created_at', '>=', $start_date)
@@ -70,9 +66,7 @@ class EmployeeSalesPerformanceController extends Controller
         // Closed deals: Bill payments created by this employee
         $closedBillPayments = PatientItemBillPayment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('created_by', $employeeId)
             ->whereDate('created_at', '>=', $start_date)
@@ -147,9 +141,7 @@ class EmployeeSalesPerformanceController extends Controller
             // Initiated deals
             $initiatedDeals = PatientPaymentCacheItem::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('payment_cache.check_in.creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('created_by', $employee->id)
                 ->whereDate('created_at', '>=', $start_date)
@@ -163,9 +155,7 @@ class EmployeeSalesPerformanceController extends Controller
             // Closed deals - Payments
             $closedPayments = PatientItemPayment::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('created_by', $employee->id)
                 ->whereDate('created_at', '>=', $start_date)
@@ -179,9 +169,7 @@ class EmployeeSalesPerformanceController extends Controller
             // Closed deals - Bill Payments
             $closedBillPayments = PatientItemBillPayment::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('created_by', $employee->id)
                 ->whereDate('created_at', '>=', $start_date)

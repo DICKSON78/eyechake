@@ -66,9 +66,7 @@ class OpticianCenterDashboardController extends Controller
         // Total glass patients (sent from reception to optician)
         $data['summary']['total_glass_patients'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where(function ($query) use ($start_date, $end_date) {
@@ -93,9 +91,7 @@ class OpticianCenterDashboardController extends Controller
         // Glass patients today (sent from reception to optician)
         $data['summary']['glass_patients_today'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where(function ($query) use ($today) {
@@ -120,9 +116,7 @@ class OpticianCenterDashboardController extends Controller
         // Refractions today (based on glass consultations sent to optician)
         $data['summary']['refractions_today'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where(function ($query) use ($today) {
@@ -147,9 +141,7 @@ class OpticianCenterDashboardController extends Controller
         // Lens fittings (based on glass consultations completed)
         $data['summary']['lens_fittings'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where('status', 'Consulted')
@@ -168,9 +160,7 @@ class OpticianCenterDashboardController extends Controller
         // Scheduled appointments (glass consultations sent to optician)
         $data['summary']['scheduled_appointments'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where('status', 'Pending')
@@ -196,9 +186,7 @@ class OpticianCenterDashboardController extends Controller
         // Completed appointments (glass consultations completed)
         $data['summary']['completed_appointments'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where('status', 'Consulted')
@@ -224,9 +212,7 @@ class OpticianCenterDashboardController extends Controller
         // Pending appointments (glass consultations sent to optician but not completed)
         $data['summary']['pending_appointments'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where('status', 'Pending')
@@ -252,9 +238,7 @@ class OpticianCenterDashboardController extends Controller
         // Total revenue from glass items (use served_at for Served status)
         $data['summary']['total_revenue'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -266,9 +250,7 @@ class OpticianCenterDashboardController extends Controller
         // Items dispensed (use served_at for Served status)
         $data['summary']['items_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -280,9 +262,7 @@ class OpticianCenterDashboardController extends Controller
         // Total spectacles dispensed (all glass items with status Served)
         $data['summary']['total_spectacles_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -294,9 +274,7 @@ class OpticianCenterDashboardController extends Controller
         // Total spectacles waiting (all glass items with status != Served)
         $data['summary']['total_waiting_spectacles'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -309,9 +287,7 @@ class OpticianCenterDashboardController extends Controller
         // Progressive lenses dispensed
         $data['summary']['progressive_lenses_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -326,9 +302,7 @@ class OpticianCenterDashboardController extends Controller
         // Bifocal lenses dispensed
         $data['summary']['bifocal_lenses_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -343,9 +317,7 @@ class OpticianCenterDashboardController extends Controller
         // Blue-cut lenses dispensed (check item name for "blue" or "blue-cut")
         $data['summary']['blue_cut_lenses_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -365,9 +337,7 @@ class OpticianCenterDashboardController extends Controller
         // Transition lenses dispensed (check item name for "transition")
         $data['summary']['transition_lenses_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -385,9 +355,7 @@ class OpticianCenterDashboardController extends Controller
         // PGX lenses dispensed (check item name for "PGX" or "pgx")
         $data['summary']['pgx_lenses_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -405,9 +373,7 @@ class OpticianCenterDashboardController extends Controller
         // Appointments by status (glass consultations sent to optician)
         $data['statistics']['appointments_by_status'] = Consultation::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('require_glass', 'Yes')
             ->where(function ($query) use ($start_date, $end_date) {
@@ -434,9 +400,7 @@ class OpticianCenterDashboardController extends Controller
         // Top items dispensed (use served_at)
         $data['statistics']['top_items_dispensed'] = PatientPaymentCacheItem::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('patient_payment_cache_items.clinic_id', $clinic_id);
             })
             ->whereHas('consultation_type', function ($query) {
                 $query->where('name', 'Glass');
@@ -456,9 +420,7 @@ class OpticianCenterDashboardController extends Controller
             $date = Carbon::now()->subDays($i)->format('Y-m-d');
             $revenue = PatientPaymentCacheItem::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('consultation_type', function ($query) {
                     $query->where('name', 'Glass');
@@ -479,9 +441,7 @@ class OpticianCenterDashboardController extends Controller
             $date = Carbon::now()->subDays($i)->format('Y-m-d');
             $count = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('require_glass', 'Yes')
                 ->where(function ($query) use ($date) {

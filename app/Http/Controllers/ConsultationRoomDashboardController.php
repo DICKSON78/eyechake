@@ -75,9 +75,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['total_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -91,9 +89,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['consultations_today'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', $today)
                 ->count();
@@ -106,9 +102,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['scheduled_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Pending')
                 ->whereDate('created_at', '>=', $start_date)
@@ -123,9 +117,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['pending_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Pending')
                 ->whereDate('created_at', '>=', $start_date)
@@ -140,9 +132,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['completed_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Consulted')
                 ->whereDate('created_at', '>=', $start_date)
@@ -157,9 +147,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['total_patients_consulted'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -174,9 +162,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['clinical_notes_created'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereNotNull('remarks')
                 ->where('remarks', '!=', '')
@@ -192,9 +178,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['prescriptions_written'] = PatientPaymentCacheItem::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('consultation_type', function ($query) {
                     $query->where('name', 'Pharmacy');
@@ -211,9 +195,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['summary']['eye_examinations'] = PatientPaymentCacheItem::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('consultation_type', function ($query) {
                     $query->where('name', 'Glass');
@@ -230,9 +212,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $data['statistics']['consultations_by_status'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -248,9 +228,7 @@ class ConsultationRoomDashboardController extends Controller
         try {
             $consultationsByDoctorQuery = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('consultations.clinic_id', $clinic_id);
                 })
                 ->whereDate('consultations.created_at', '>=', $start_date)
                 ->whereDate('consultations.created_at', '<=', $end_date)
@@ -277,7 +255,7 @@ class ConsultationRoomDashboardController extends Controller
             
             if ($clinic_id) {
                 $topDiagnosisQuery->join('users', 'consultations.created_by', '=', 'users.id')
-                                  ->where('users.clinic_id', $clinic_id);
+                                  ->where('consultations.clinic_id', $clinic_id);
             }
             
             $data['statistics']['top_diagnosis'] = $topDiagnosisQuery
@@ -306,9 +284,7 @@ class ConsultationRoomDashboardController extends Controller
                 try {
                     $count = Consultation::query()
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->whereHas('creator', function ($q) use ($clinic_id) {
-                                $q->where('clinic_id', $clinic_id);
-                            });
+                            $query->where('clinic_id', $clinic_id);
                         })
                         ->whereDate('created_at', $date)
                         ->count();
@@ -327,19 +303,14 @@ class ConsultationRoomDashboardController extends Controller
             $data['statistics']['consultations_trend'] = [];
         }
 
-        // Total patients seen (consultations with status 'Consulted') in date range
+        // Total patients seen (using consultations_today for consistency with Today's Consultations)
         try {
             $totalPatientsSeenQuery = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
-                ->where('status', 'Consulted')
-                ->whereDate('created_at', '>=', $start_date)
-                ->whereDate('created_at', '<=', $end_date)
-                ->distinct()
-                ->count('payment_cache_item_id');
+                ->whereDate('created_at', $today)
+                ->count();
             
             \Log::info('ConsultationRoomDashboard - Total Patients Seen Query', [
                 'start_date' => $start_date,
@@ -363,9 +334,7 @@ class ConsultationRoomDashboardController extends Controller
                     $query->whereHas('patient.check_ins', function ($q) use ($clinic_id) {
                         $q->whereHas('payment_cache', function ($pcQuery) use ($clinic_id) {
                             $pcQuery->whereHas('items', function ($itemQuery) use ($clinic_id) {
-                                $itemQuery->whereHas('creator', function ($userQuery) use ($clinic_id) {
-                                    $userQuery->where('clinic_id', $clinic_id);
-                                });
+                                $itemQuery->where('clinic_id', $clinic_id);
                             });
                         });
                     });
@@ -388,9 +357,7 @@ class ConsultationRoomDashboardController extends Controller
                 try {
                     $returnPatientIds = Consultation::query()
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->whereHas('creator', function ($q) use ($clinic_id) {
-                                $q->where('clinic_id', $clinic_id);
-                            });
+                            $query->where('consultations.clinic_id', $clinic_id);
                         })
                         ->whereHas('payment_cache_item.payment_cache.check_in', function ($query) use ($waitingPatientIds) {
                             $query->whereIn('patient_id', $waitingPatientIds);
@@ -438,9 +405,7 @@ class ConsultationRoomDashboardController extends Controller
                     ->where('info_source_id', $referralSource->id)
                     ->whereDate('created_at', $today)
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($q) use ($clinic_id) {
-                            $q->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->count();
                 

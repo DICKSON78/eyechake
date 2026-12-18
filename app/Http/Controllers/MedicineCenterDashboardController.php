@@ -59,9 +59,7 @@ class MedicineCenterDashboardController extends Controller
         $data['summary']['total_medicines_dispensed'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return PatientPaymentCache::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('items', function ($query) {
                     $query->whereHas('consultation_type', function ($q) {
@@ -77,9 +75,7 @@ class MedicineCenterDashboardController extends Controller
         $data['summary']['pending_medicines'] = $this->safe(function () use ($clinic_id, $start_date, $end_date) {
             return PatientPaymentCache::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereHas('items', function ($query) {
                     $query->whereHas('consultation_type', function ($q) {
@@ -134,7 +130,7 @@ class MedicineCenterDashboardController extends Controller
             ->where('consultation_types.name', 'Pharmacy');
         
         if ($clinic_id) {
-            $query->where('users.clinic_id', $clinic_id);
+            $query->where('patient_payment_cache.clinic_id', $clinic_id);
         }
         
         $data['statistics']['medicines_by_status'] = $this->safe(function () use ($query, $start_date, $end_date) {
@@ -159,7 +155,7 @@ class MedicineCenterDashboardController extends Controller
             ->where('consultation_types.name', 'Pharmacy');
         
         if ($clinic_id) {
-            $topMedicinesQuery->where('users.clinic_id', $clinic_id);
+            $topMedicinesQuery->where('patient_payment_cache.clinic_id', $clinic_id);
         }
         
         $data['statistics']['top_medicines'] = $this->safe(function () use ($topMedicinesQuery, $start_date, $end_date) {
@@ -186,7 +182,7 @@ class MedicineCenterDashboardController extends Controller
             ->where('consultation_types.name', 'Pharmacy');
         
         if ($clinic_id) {
-            $trendQuery->where('users.clinic_id', $clinic_id);
+            $trendQuery->where('patient_payment_cache.clinic_id', $clinic_id);
         }
         
         $data['statistics']['dispensing_trend'] = $this->safe(function () use ($trendQuery) {
@@ -228,7 +224,7 @@ class MedicineCenterDashboardController extends Controller
                 ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'stocktakes.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('stocktakes.clinic_id', $clinic_id);
                 })
                 ->where('items.status', 'Active')
                 ->where('consultation_types.name', 'Pharmacy')
@@ -248,7 +244,7 @@ class MedicineCenterDashboardController extends Controller
                 ->join('consultation_types', 'items.consultation_type_id', '=', 'consultation_types.id')
                 ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->where('users.clinic_id', $clinic_id);
+                    $query->where('patient_payment_cache.clinic_id', $clinic_id);
                 })
                 ->where('patient_payment_cache_items.status', 'Served')
                 ->where('items.status', 'Active')

@@ -19,6 +19,7 @@ class DepartmentPerformanceReport extends Model
     protected $casts = [
         'report_date' => 'date',
         'kpi_data' => 'array',
+        'recommendations' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -66,13 +67,18 @@ class DepartmentPerformanceReport extends Model
             ->join('patient_payment_cache_items as ppci', 'pip.id', '=', 'ppci.item_payment_id')
             ->join('items as i', 'ppci.item_id', '=', 'i.id')
             ->join('users as u', 'pip.created_by', '=', 'u.id')
-            ->where('i.category', 'Medicine')
+            ->where(function($query) {
+                $query->where('i.category', 'Medicine')
+                    ->orWhere('i.name', 'like', '%PROBETA N%')
+                    ->orWhere('i.name', 'like', '%Betamethasone%')
+                    ->orWhere('i.name', 'like', '%Neomycin%');
+            })
             ->where('pip.amount', '>', 0)
             ->whereDate('pip.created_at', $reportDate)
             ->when($clinicId, function ($query) use ($clinicId) {
-                $query->where('u.clinic_id', $clinicId);
+                $query->where('pip.clinic_id', $clinicId);
             })
-            ->sum('pip.amount');
+            ->sum(DB::raw('ppci.unit_price * ppci.quantity - ppci.discount'));
 
         // Return Patient % (Monthly)
         $totalPatients = DB::table('patient_check_ins as pci')
@@ -80,7 +86,7 @@ class DepartmentPerformanceReport extends Model
             ->whereDate('pci.created_at', '>=', $startDate)
             ->whereDate('pci.created_at', '<=', $endDate)
             ->when($clinicId, function ($query) use ($clinicId) {
-                $query->where('u.clinic_id', $clinicId);
+                $query->where('pci.clinic_id', $clinicId);
             })
             ->distinct('patient_id')
             ->count('patient_id');
@@ -92,7 +98,7 @@ class DepartmentPerformanceReport extends Model
             ->whereDate('pci1.created_at', '<=', $endDate)
             ->whereDate('pci2.created_at', '<', $startDate)
             ->when($clinicId, function ($query) use ($clinicId) {
-                $query->where('u.clinic_id', $clinicId);
+                $query->where('pci1.clinic_id', $clinicId);
             })
             ->distinct('pci1.patient_id')
             ->count('pci1.patient_id');
@@ -101,12 +107,31 @@ class DepartmentPerformanceReport extends Model
             ? round(($returningPatients / $totalPatients) * 100, 2) 
             : 0;
 
+        // Softdrop Sales - confirmed softdrop payments
+        $softdropSales = DB::table('patient_item_payments as pip')
+            ->join('patient_payment_cache_items as ppci', 'pip.id', '=', 'ppci.item_payment_id')
+            ->join('items as i', 'ppci.item_id', '=', 'i.id')
+            ->join('users as u', 'pip.created_by', '=', 'u.id')
+            ->where('i.category', 'Softdrop')
+            ->where('pip.amount', '>', 0)
+            ->whereDate('pip.created_at', $reportDate)
+            ->when($clinicId, function ($query) use ($clinicId) {
+                $query->where('pip.clinic_id', $clinicId);
+            })
+            ->sum(DB::raw('ppci.unit_price * ppci.quantity - ppci.discount'));
+
         return [
             'medicine_sales' => [
                 'name' => 'Medicine Sales',
                 'value' => (float) $medicineSales,
                 'unit' => 'currency',
                 'target' => DepartmentKpiTarget::getTarget('Optometry', 'Medicine Sales', $clinicId),
+            ],
+            'softdrop_sales' => [
+                'name' => 'Softdrop Sales',
+                'value' => (float) $softdropSales,
+                'unit' => 'currency',
+                'target' => DepartmentKpiTarget::getTarget('Optometry', 'Softdrop Sales', $clinicId),
             ],
             'return_patient_percentage' => [
                 'name' => 'Return Patient % (Monthly)',
@@ -134,16 +159,16 @@ class DepartmentPerformanceReport extends Model
             ->where('pip.amount', '>', 0)
             ->whereDate('pip.created_at', $reportDate)
             ->when($clinicId, function ($query) use ($clinicId) {
-                $query->where('u.clinic_id', $clinicId);
+                $query->where('pip.clinic_id', $clinicId);
             })
-            ->sum('pip.amount');
+            ->sum(DB::raw('ppci.unit_price * ppci.quantity - ppci.discount'));
 
         // Glass Customer Conversion Ratio (Daily)
         $totalAttendingPatients = DB::table('patient_check_ins as pci')
             ->join('users as u', 'pci.created_by', '=', 'u.id')
             ->whereDate('pci.created_at', $reportDate)
             ->when($clinicId, function ($query) use ($clinicId) {
-                $query->where('u.clinic_id', $clinicId);
+                $query->where('pci.clinic_id', $clinicId);
             })
             ->distinct('patient_id')
             ->count('patient_id');
@@ -156,7 +181,7 @@ class DepartmentPerformanceReport extends Model
             ->where('pip.amount', '>', 0)
             ->whereDate('pip.created_at', $reportDate)
             ->when($clinicId, function ($query) use ($clinicId) {
-                $query->where('u.clinic_id', $clinicId);
+                $query->where('pip.clinic_id', $clinicId);
             })
             ->distinct('ppci.payment_cache_id')
             ->count('ppci.payment_cache_id');
@@ -199,7 +224,7 @@ class DepartmentPerformanceReport extends Model
                 COUNT(*) as total
             ')
             ->when($clinicId, function ($query) use ($clinicId) {
-                $query->where('u.clinic_id', $clinicId);
+                $query->where('p.clinic_id', $clinicId);
             })
             ->first();
 
@@ -210,7 +235,7 @@ class DepartmentPerformanceReport extends Model
                 ->join('users as u', 'p.created_by', '=', 'u.id')
                 ->where('p.is_glass_prospect', true)
                 ->when($clinicId, function ($query) use ($clinicId) {
-                    $query->where('u.clinic_id', $clinicId);
+                    $query->where('p.clinic_id', $clinicId);
                 })
                 ->count();
         }

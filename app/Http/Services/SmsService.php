@@ -30,7 +30,13 @@ class SmsService
 
         $recipients = [];
         $patient = Patient::find($patient_id);
-        $clinic = $patient->creator?->clinic;
+        $clinic = $patient->clinic;
+
+        // Each clinic pays for its own messages.
+        if (!$clinic?->sms_key) {
+            return null;
+        }
+
         $phone = $patient->phone;
 
         if ($phone && str_starts_with($phone, '0') && strlen($phone) == 10) {
@@ -68,6 +74,7 @@ class SmsService
                 'phone' => $patient->phone,
                 'api_response' => json_encode($response->data),
                 'patient_id' => $patient_id,
+                'clinic_id' => $patient->clinic_id,
             ]);
 
             $sms_client = $response->client;

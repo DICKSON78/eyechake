@@ -1,25 +1,39 @@
 #!/bin/bash
+# Database backup using credentials from .env (plain Laravel / local MySQL)
 
-# ------------------------------
-# Configuration
-# ------------------------------
-DB_CONTAINER="eyechake_db"      # Your MySQL Docker container
-DB_NAME="sikaf"                 # Database to backup
-DB_USER="isaac"                 # MySQL user
-DB_PASSWORD="Isaac@2025"      # MySQL password
-BACKUP_DIR="$(pwd)"             # Current folder (project root)
+set -e
 
-# ------------------------------
-# Backup filename with date
-# ------------------------------
-DATE=$(date +%F)  # YYYY-MM-DD
+ENV_FILE="${1:-.env}"
+BACKUP_DIR="$(pwd)"
+
+if [ ! -f "$ENV_FILE" ]; then
+    echo "Environment file not found: $ENV_FILE" >&2
+    exit 1
+fi
+
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+
+DB_HOST="${DB_HOST:-127.0.0.1}"
+DB_PORT="${DB_PORT:-3306}"
+DB_NAME="${DB_DATABASE:-sikaf}"
+DB_USER="${DB_USERNAME:-root}"
+DB_PASSWORD="${DB_PASSWORD:-}"
+
+DATE=$(date +%Y-%m-%d)
 BACKUP_FILE="$BACKUP_DIR/${DB_NAME}_backup_$DATE.sql.gz"
 
-# ------------------------------
-# Perform backup
-# ------------------------------
-docker exec $DB_CONTAINER sh -c "exec mysqldump -u $DB_USER -p'$DB_PASSWORD' --no-tablespaces --max_allowed_packet=512M --max_allowed_packet=512M $DB_NAME" | gzip > "$BACKUP_FILE"
-# ------------------------------
-# Done
-# ------------------------------
+echo "Backing up ${DB_NAME} from ${DB_HOST}:${DB_PORT} ..."
+
+mysqldump \
+    --host="$DB_HOST" \
+    --port="$DB_PORT" \
+    --user="$DB_USER" \
+    --password="$DB_PASSWORD" \
+    --no-tablespaces \
+    --max_allowed_packet=512M \
+    "$DB_NAME" | gzip > "$BACKUP_FILE"
+
 echo "Backup complete: $BACKUP_FILE"

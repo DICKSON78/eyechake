@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -33,8 +34,20 @@ import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import Page from "../../../components/Page";
 import TextField from "../../../components/TextField";
 import { useToast } from "../../../hooks";
-import { hasReportAccess } from "../../../helpers";
+import { formatError, hasReportAccess } from "../../../helpers";
+import { saveMonthlyReport } from "../../../helpers/employeeReports";
 import { downloadHTMLAsPDF } from "../../../helpers/pdfDownload";
+
+const REPORT_TYPE = "marketing_management_monthly_report";
+const BROWSER_KEY = "marketing_management_monthly_reports";
+
+const readBrowserReports = () => {
+  try {
+    return JSON.parse(localStorage.getItem(BROWSER_KEY)) || [];
+  } catch {
+    return [];
+  }
+};
 
 const MarketingManagementMonthlyReport = () => {
   const addToast = useToast();
@@ -65,6 +78,7 @@ const MarketingManagementMonthlyReport = () => {
   };
 
   const [reports, setReports] = useState([]);
+  const [browserReports, setBrowserReports] = useState(readBrowserReports);
   const [selectedReportId, setSelectedReportId] = useState(null);
   const [formData, setFormData] = useState({
     employeeName: "",
@@ -101,7 +115,7 @@ const MarketingManagementMonthlyReport = () => {
   useEffect(() => {
     const user = window.user || {};
     const privileges = user.privileges || {};
-    const isAdmin = user.role === "Admin" || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
+    const isAdmin = ["Admin", "Director"].includes(user.role) || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
     if (!isAdmin && !hasReportAccess(privileges, "marketing", "marketing_management_monthly_report")) {
       addToast({ message: "You do not have access to this report.", severity: "error" });
       navigate("/marketing/dashboard");
@@ -110,16 +124,7 @@ const MarketingManagementMonthlyReport = () => {
 
   useEffect(() => {
     document.title = `Marketing Management Monthly Report - ${window.APP_NAME}`;
-    // Load reports from localStorage
-    const savedReports = localStorage.getItem("marketing_management_monthly_reports");
-    if (savedReports) {
-      try {
-        const parsed = JSON.parse(savedReports);
-        setReports(parsed);
-      } catch (e) {
-        console.error("Error loading reports:", e);
-      }
-    }
+    loadReports();
   }, []);
 
   const handleInputChange = (section, field, value) => {
@@ -199,36 +204,73 @@ const MarketingManagementMonthlyReport = () => {
     setSelectedReportId(report.id);
   };
 
-  const handleSave = () => {
-    const reportToSave = {
-      ...formData,
-      id: selectedReportId || Date.now(),
-      createdAt: selectedReportId
-        ? reports.find((r) => r.id === selectedReportId)?.createdAt || new Date().toISOString()
-        : new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    let updatedReports;
-    if (selectedReportId) {
-      updatedReports = reports.map((r) => (r.id === selectedReportId ? reportToSave : r));
-    } else {
-      updatedReports = [...reports, reportToSave];
+  const loadReports = async () => {
+    try {
+      const response = await window.axios.get("api/employee-reports", {
+        params: { report_type: "Monthly", per_page: 100 },
+      });
+      setReports(
+        response.data.data.data
+          .map((report) => ({ ...JSON.parse(report.activities_completed || "{}"), id: report.id }))
+          .filter((report) => report._report_type === REPORT_TYPE)
+      );
+    } catch (error) {
+      addToast({ message: formatError(error), severity: "error" });
     }
-
-    setReports(updatedReports);
-    localStorage.setItem("marketing_management_monthly_reports", JSON.stringify(updatedReports));
-    addToast({ message: "Report saved successfully!", severity: "success" });
   };
 
-  const handleDelete = (id) => {
+  const saveReport = (id, form) =>
+    saveMonthlyReport({
+      id,
+      type: REPORT_TYPE,
+      form,
+      startDate: form.reportDate,
+      endDate: form.reportDate,
+    });
+
+  const handleSave = async () => {
+    try {
+      setSelectedReportId(await saveReport(selectedReportId, formData));
+      addToast({ message: "Report saved successfully!", severity: "success" });
+      loadReports();
+    } catch (error) {
+      addToast({ message: formatError(error), severity: "error" });
+    }
+  };
+
+  // Reports used to be kept in the browser only. They are moved to the clinic that is open.
+  const handleMoveBrowserReports = async () => {
+    const clinic = window.user?.clinic?.name;
+    if (!window.confirm(`Move ${browserReports.length} report(s) from this browser to ${clinic}?`)) {
+      return;
+    }
+
+    let remaining = browserReports;
+    try {
+      for (const { id, ...form } of browserReports) {
+        await saveReport(null, form);
+        remaining = remaining.filter((report) => report.id !== id);
+        localStorage.setItem(BROWSER_KEY, JSON.stringify(remaining));
+      }
+      addToast({ message: "Reports moved successfully!", severity: "success" });
+    } catch (error) {
+      addToast({ message: formatError(error), severity: "error" });
+    }
+    setBrowserReports(remaining);
+    loadReports();
+  };
+
+  const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this report?")) {
-      const updatedReports = reports.filter((r) => r.id !== id);
-      setReports(updatedReports);
-      localStorage.setItem("marketing_management_monthly_reports", JSON.stringify(updatedReports));
-      addToast({ message: "Report deleted successfully!", severity: "success" });
-      if (selectedReportId === id) {
-        handleNewReport();
+      try {
+        await window.axios.delete(`api/employee-reports/${id}`);
+        addToast({ message: "Report deleted successfully!", severity: "success" });
+        if (selectedReportId === id) {
+          handleNewReport();
+        }
+        loadReports();
+      } catch (error) {
+        addToast({ message: formatError(error), severity: "error" });
       }
     }
   };
@@ -314,6 +356,19 @@ const MarketingManagementMonthlyReport = () => {
         <Divider />
         <CardContent>
           {/* Reports List */}
+          {browserReports.length > 0 && (
+            <Alert
+              severity="info"
+              sx={{ mb: 2 }}
+              action={
+                <Button color="inherit" size="small" onClick={handleMoveBrowserReports}>
+                  Move to this clinic
+                </Button>
+              }
+            >
+              {browserReports.length} older report(s) are saved only in this browser.
+            </Alert>
+          )}
           {reports.length > 0 && (
             <Box sx={{ mb: 3 }}>
               <Typography variant="h6" sx={{ mb: 2 }}>
@@ -383,7 +438,7 @@ const MarketingManagementMonthlyReport = () => {
                   fontFamily: "serif",
                 }}
               >
-                SIKAF EYE CARE
+                {window.user?.clinic?.name || window.APP_NAME}
               </Typography>
               <Typography
                 variant="h4"

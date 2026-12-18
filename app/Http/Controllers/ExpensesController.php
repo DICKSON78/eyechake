@@ -41,14 +41,10 @@ class ExpensesController extends Controller
             $data->with(['creator.clinic']);
 
             if ($clinic_id) {
-                $data->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $data->where('clinic_id', $clinic_id);
             }
         } else {
-            $data->whereHas('creator', function ($query) use ($user) {
-                $query->where('clinic_id', $user->clinic_id);
-            });
+            $data->where('clinic_id', $user->clinic_id);
         }
 
         if ($status == 'Pending') {

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import {
+  Alert,
   Box,
   Button,
   CardActions,
@@ -15,6 +16,7 @@ import Select from "../../../components/Select";
 
 import { useFetch, usePatch, useToast } from "../../../hooks";
 import { formatDateForDb, formatError } from "../../../helpers";
+import { canManageClinics } from "../../../helpers/activeClinic";
 
 const EditUser = ({ item, modal, fetchUsers }) => {
   const addToast = useToast();
@@ -31,7 +33,16 @@ const EditUser = ({ item, modal, fetchUsers }) => {
   const jobTitleRef = useRef();
   const nationalIdRef = useRef();
   const phoneRef = useRef();
+  const clinicRef = useRef();
 
+  const canTransfer = canManageClinics(window.user);
+  const { data: clinics } = useFetch(
+    "api/clinics",
+    { status: "Active", per_page: 100 },
+    canTransfer,
+    [],
+    (response) => response.data.data.data
+  );
   const { data: departments } = useFetch(
     "api/departments",
     {
@@ -65,6 +76,7 @@ const EditUser = ({ item, modal, fetchUsers }) => {
     job_title_id: item.job_title_id,
     national_id: item.national_id,
     phone: item.phone,
+    ...(canTransfer ? { assigned_clinic_id: item.clinic_id } : {}),
   });
 
   const { data, loading, error, handlePatch } = usePatch(
@@ -299,6 +311,40 @@ const EditUser = ({ item, modal, fetchUsers }) => {
                 }
               />
             </Grid>
+            {clinics.length > 1 ? (
+              <Grid
+                item
+                md={4}
+                sm={6}
+                xs={12}
+              >
+                <Select
+                  ref={clinicRef}
+                  label="Clinic"
+                  fullWidth
+                  required
+                  options={clinics}
+                  optionsLabel="name"
+                  optionsValue="id"
+                  value={formData.assigned_clinic_id}
+                  onChange={(value) =>
+                    setFormData({ ...formData, assigned_clinic_id: value })
+                  }
+                />
+              </Grid>
+            ) : null}
+            {formData.assigned_clinic_id !== undefined &&
+            formData.assigned_clinic_id !== item.clinic_id ? (
+              <Grid
+                item
+                xs={12}
+              >
+                <Alert severity="warning">
+                  This employee will move to the other clinic and will no longer see this
+                  one. The records they made here stay here.
+                </Alert>
+              </Grid>
+            ) : null}
           </Grid>
         </Form>
       </CardContent>

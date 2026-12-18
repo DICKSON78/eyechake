@@ -30,8 +30,22 @@ class PerformanceDashboardController extends Controller
 
             $user = $request->user();
 
+            // DEBUG: Log received parameters
+            \Log::info('PerformanceDashboard - Received params:', [
+                'department' => $department,
+                'start_date' => $request->start_date,
+                'end_date' => $request->end_date,
+                'all_params' => $request->all()
+            ]);
+
             $start_date = $request->start_date ?? Carbon::today()->startOfMonth()->format('Y-m-d');
             $end_date   = $request->end_date   ?? Carbon::today()->format('Y-m-d');
+
+            // DEBUG: Log effective date range
+            \Log::info('PerformanceDashboard - Effective date range:', [
+                'start_date' => $start_date,
+                'end_date' => $end_date
+            ]);
 
             if (!$user || $user->is_admin) {
                 $clinic_id = $request->clinic_id;
@@ -45,11 +59,13 @@ class PerformanceDashboardController extends Controller
 
             // Get saved remarks & recommendations from department_reports table
             $existingRemarks = DB::table('department_reports')
+                ->where('clinic_id', $clinic_id)
                 ->where('department', $department)
                 ->where('date', $start_date)
                 ->value('remarks') ?? '';
 
             $existingRecommendations = DB::table('department_reports')
+                ->where('clinic_id', $clinic_id)
                 ->where('department', $department)
                 ->where('date', $start_date)
                 ->value('recommendations') ?? '';
@@ -97,7 +113,7 @@ class PerformanceDashboardController extends Controller
             $date = $request->date ?? Carbon::today()->startOfMonth()->format('Y-m-d');
 
             DB::table('department_reports')->updateOrInsert(
-                ['department' => $department, 'date' => $date],
+                ['clinic_id' => $user->clinic_id, 'department' => $department, 'date' => $date],
                 [
                     'remarks'         => $request->remarks,
                     'recommendations' => $request->recommendations,
@@ -205,24 +221,17 @@ class PerformanceDashboardController extends Controller
 
     private function getOptometryKPIs($clinic_id, $start_date, $end_date)
     {
-        // Medicine Sales
-        $medicineSales = DB::table('patient_payment_cache_items as ppci')
-            ->join('patient_payment_cache as ppc', 'ppci.payment_cache_id', '=', 'ppc.id')
-            ->join('items as i', 'ppci.item_id', '=', 'i.id')
-            ->join('users as u', 'ppci.created_by', '=', 'u.id')
-            ->where('i.item_type_id', 2)
-            ->where('ppci.status', 'Paid')
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
-            ->whereDate('ppc.created_at', '>=', $start_date)
-            ->whereDate('ppc.created_at', '<=', $end_date)
-            ->sum(DB::raw('ppci.quantity * ppci.unit_price'));
-
-        $medicineSalesTarget = $this->getTarget('optometry', 'medicine_sales', $clinic_id);
+        // DEBUG: Log method call with parameters
+        \Log::info('getOptometryKPIs called:', [
+            'clinic_id' => $clinic_id,
+            'start_date' => $start_date,
+            'end_date' => $end_date
+        ]);
 
         // Return Patient % (Monthly)
         $totalPatients = DB::table('patient_check_ins as pci')
             ->join('users as u', 'pci.created_by', '=', 'u.id')
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+            ->when($clinic_id, fn($q) => $q->where('pci.clinic_id', $clinic_id))
             ->whereDate('pci.created_at', '>=', $start_date)
             ->whereDate('pci.created_at', '<=', $end_date)
             ->count();
@@ -231,41 +240,41 @@ class PerformanceDashboardController extends Controller
             ->join('patients as p', 'pci.patient_id', '=', 'p.id')
             ->join('users as u', 'pci.created_by', '=', 'u.id')
             ->where('pci.created_at', '<', Carbon::parse($start_date))
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+            ->when($clinic_id, fn($q) => $q->where('pci.clinic_id', $clinic_id))
             ->whereIn('p.id', function ($q) use ($start_date, $end_date, $clinic_id) {
                 $q->select('pci.patient_id')
                   ->from('patient_check_ins as pci')
                   ->join('users as u', 'pci.created_by', '=', 'u.id')
                   ->whereDate('pci.created_at', '>=', $start_date)
                   ->whereDate('pci.created_at', '<=', $end_date)
-                  ->when($clinic_id, fn($q2) => $q2->where('u.clinic_id', $clinic_id));
+                  ->when($clinic_id, fn($q2) => $q2->where('pci.clinic_id', $clinic_id));
             })
             ->count();
 
         $returnPatientPct = $totalPatients > 0 ? round(($returnPatients / $totalPatients) * 100, 1) : 0;
         $returnPatientTarget = $this->getTarget('optometry', 'return_patient_percentage', $clinic_id);
 
-        // Softdrop Sales
-        $softdropSales = DB::table('patient_payment_cache_items as ppci')
-            ->join('patient_payment_cache as ppc', 'ppci.payment_cache_id', '=', 'ppc.id')
-            ->join('items as i', 'ppci.item_id', '=', 'i.id')
-            ->join('users as u', 'ppci.created_by', '=', 'u.id')
-            ->where(function ($q) {
-                $q->where('i.name', 'like', '%Softdrop%')
-                  ->orWhere('i.name', 'like', '%Soft drop%')
-                  ->orWhere('i.name', 'like', '%softdrop%');
-            })
-            ->where('ppci.status', 'Paid')
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
-            ->whereDate('ppc.created_at', '>=', $start_date)
-            ->whereDate('ppc.created_at', '<=', $end_date)
-            ->sum(DB::raw('ppci.quantity'));
-
-        $softdropSalesTarget = $this->getTarget('optometry', 'softdrop_sales', $clinic_id);
-
-        // Get only specific medicines for Optometry Report Card
-        $targetMedicines = ['Carofit', 'Lotel', 'Olopatadine', 'Softdrop', 'Levofloxacin'];
+        // Get only specific medicines for Optometry Report Card (using actual database names)
+        $targetMedicines = [
+            'Carofit (Multi vitamins)', 
+            'LOTEL', 
+            'OLOPAT OD (Olopatadine hydrochloride 0.2%)', 
+            'Softdrops (lubricating eye drop)', 
+            'Levofloxacin', 
+            'PROBETA N (Betamethasone+Neomycin)'
+        ];
         
+        // Only the ones this clinic actually has: a new clinic has no medicine cards.
+        $targetMedicines = DB::table('items')
+            ->where('clinic_id', $clinic_id)
+            ->where('status', 'Active')
+            ->whereIn('name', $targetMedicines)
+            ->distinct()
+            ->pluck('name')
+            ->sortBy(fn ($name) => array_search($name, $targetMedicines))
+            ->values()
+            ->all();
+
         $medicineKPIs = [];
         foreach ($targetMedicines as $medicine) {
             $sales = DB::table('patient_payment_cache_items as ppci')
@@ -274,12 +283,19 @@ class PerformanceDashboardController extends Controller
                 ->join('users as u', 'ppci.created_by', '=', 'u.id')
                 ->where('i.name', $medicine)
                 ->where('ppci.status', 'Paid')
-                ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+                ->when($clinic_id, fn($q) => $q->where('ppci.clinic_id', $clinic_id))
                 ->whereDate('ppc.created_at', '>=', $start_date)
                 ->whereDate('ppc.created_at', '<=', $end_date)
                 ->sum('ppci.quantity');
 
-            $target = $this->getTarget('optometry', md5($medicine), $clinic_id) ?: 50; // Default target 50 units
+            $target = $this->getTarget('optometry', md5($medicine), $clinic_id); // 0 = no target set
+
+            // DEBUG: Log individual medicine calculation
+            \Log::info("Medicine calculation for {$medicine}:", [
+                'sales' => $sales,
+                'target' => $target,
+                'date_range' => "{$start_date} to {$end_date}"
+            ]);
 
             $medicineKPIs[] = [
                 'id' => md5($medicine),
@@ -315,7 +331,7 @@ class PerformanceDashboardController extends Controller
             ->join('users as u', 'ppci.created_by', '=', 'u.id')
             ->whereIn('i.item_type_id', [3, 4])
             ->where('ppci.status', 'Paid')
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+            ->when($clinic_id, fn($q) => $q->where('ppci.clinic_id', $clinic_id))
             ->whereDate('ppc.created_at', '>=', $start_date)
             ->whereDate('ppc.created_at', '<=', $end_date)
             ->sum(DB::raw('ppci.quantity * ppci.unit_price'));
@@ -325,7 +341,7 @@ class PerformanceDashboardController extends Controller
         // Glass Customer Conversion Ratio
         $totalPatients = DB::table('patient_check_ins as pci')
             ->join('users as u', 'pci.created_by', '=', 'u.id')
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+            ->when($clinic_id, fn($q) => $q->where('pci.clinic_id', $clinic_id))
             ->whereDate('pci.created_at', '>=', $start_date)
             ->whereDate('pci.created_at', '<=', $end_date)
             ->count();
@@ -336,7 +352,7 @@ class PerformanceDashboardController extends Controller
             ->join('users as u', 'ppci.created_by', '=', 'u.id')
             ->whereIn('i.item_type_id', [3, 4])
             ->where('ppci.status', 'Paid')
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+            ->when($clinic_id, fn($q) => $q->where('ppci.clinic_id', $clinic_id))
             ->whereDate('ppc.created_at', '>=', $start_date)
             ->whereDate('ppc.created_at', '<=', $end_date)
             ->distinct('ppci.payment_cache_id')
@@ -378,7 +394,7 @@ class PerformanceDashboardController extends Controller
                 COUNT(CASE WHEN pcs.status = "unreachable" THEN 1 END) as unreachable,
                 COUNT(*) as total
             ')
-            ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+            ->when($clinic_id, fn($q) => $q->where('p.clinic_id', $clinic_id))
             ->whereDate('pcs.created_at', '>=', $start_date)
             ->whereDate('pcs.created_at', '<=', $end_date)
             ->first();
@@ -392,14 +408,14 @@ class PerformanceDashboardController extends Controller
             $glassLeadsCount = DB::table('patients as p')
                 ->join('users as u', 'p.created_by', '=', 'u.id')
                 ->where('p.is_glass_prospect', true)
-                ->when($clinic_id, fn($q) => $q->where('u.clinic_id', $clinic_id))
+                ->when($clinic_id, fn($q) => $q->where('p.clinic_id', $clinic_id))
                 ->count();
         }
 
-        $calledTarget       = $this->getTarget('crm', 'called_contacts',      $clinic_id) ?: 100;
+        $calledTarget       = $this->getTarget('crm', 'called_contacts',      $clinic_id); // 0 = no target set
         $notCalledTarget    = $this->getTarget('crm', 'not_called_contacts',   $clinic_id) ?: 0;
         $unreachableTarget  = $this->getTarget('crm', 'unreachable_contacts',  $clinic_id) ?: 0;
-        $glassLeadsTarget   = $this->getTarget('crm', 'marketing_glass_leads', $clinic_id) ?: 40;
+        $glassLeadsTarget   = $this->getTarget('crm', 'marketing_glass_leads', $clinic_id);
 
         return [
             [
@@ -458,12 +474,16 @@ class PerformanceDashboardController extends Controller
     {
         $achievedCount = 0;
         $totalCount    = 0;
+        
         foreach ($kpis as $kpi) {
-            if ($kpi['target'] > 0) {
+            // For optometry, exclude return_patient_percentage from summary calculation
+            if ($kpi['target'] > 0 && 
+                !(strtolower($department) === 'optometry' && $kpi['id'] === 'return_patient_percentage')) {
                 $totalCount++;
                 if ($kpi['result'] >= $kpi['target']) $achievedCount++;
             }
         }
+        
         $rate = $totalCount > 0 ? round(($achievedCount / $totalCount) * 100, 0) : 0;
         return "Achieved {$achievedCount} out of {$totalCount} targets ({$rate}% completion rate).";
     }

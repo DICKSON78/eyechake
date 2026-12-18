@@ -33,9 +33,7 @@ class UnreachableNumbersController extends Controller
                 ->where('status', 'unreachable')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
                     $q->whereHas('patient.check_ins', function ($q2) use ($clinic_id) {
-                        $q2->whereHas('creator', function ($q3) use ($clinic_id) {
-                            $q3->where('clinic_id', $clinic_id);
-                        });
+                        $q2->where('clinic_id', $clinic_id);
                     });
                 })
                 ->get()
@@ -61,9 +59,7 @@ class UnreachableNumbersController extends Controller
                 ->where('status', 'unreachable')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
                     $q->whereHas('patient.check_ins', function ($q2) use ($clinic_id) {
-                        $q2->whereHas('creator', function ($q3) use ($clinic_id) {
-                            $q3->where('clinic_id', $clinic_id);
-                        });
+                        $q2->where('clinic_id', $clinic_id);
                     });
                 })
                 ->get()

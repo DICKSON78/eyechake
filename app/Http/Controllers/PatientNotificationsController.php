@@ -34,9 +34,7 @@ class PatientNotificationsController extends Controller
 
         // Filter by clinic if user is not admin
         if (!$user->is_admin) {
-            $query->whereHas('patient.creator', function ($q) use ($user) {
-                $q->where('clinic_id', $user->clinic_id);
-            });
+            $query->where('clinic_id', $user->clinic_id);
         }
 
         // Filter by status
@@ -70,9 +68,7 @@ class PatientNotificationsController extends Controller
 
         // Filter by clinic if user is not admin
         if (!$user->is_admin) {
-            $query->whereHas('patient.creator', function ($q) use ($user) {
-                $q->where('clinic_id', $user->clinic_id);
-            });
+            $query->where('clinic_id', $user->clinic_id);
         }
 
         $count = $query->count();
@@ -92,7 +88,7 @@ class PatientNotificationsController extends Controller
         // Check if user has access to this notification
         if (!$user->is_admin) {
             $notification->load('patient.creator');
-            if ($notification->patient->creator->clinic_id !== $user->clinic_id) {
+            if ($notification->clinic_id !== $user->clinic_id) {
                 return $this->sendError('Unauthorized', Response::HTTP_FORBIDDEN);
             }
         }
@@ -113,9 +109,7 @@ class PatientNotificationsController extends Controller
 
         // Filter by clinic if user is not admin
         if (!$user->is_admin) {
-            $query->whereHas('patient.creator', function ($q) use ($user) {
-                $q->where('clinic_id', $user->clinic_id);
-            });
+            $query->where('clinic_id', $user->clinic_id);
         }
 
         $count = $query->count();
@@ -139,7 +133,7 @@ class PatientNotificationsController extends Controller
         // Check if user has access to this notification
         if (!$user->is_admin) {
             $notification->load('patient.creator');
-            if ($notification->patient->creator->clinic_id !== $user->clinic_id) {
+            if ($notification->clinic_id !== $user->clinic_id) {
                 return $this->sendError('Unauthorized', Response::HTTP_FORBIDDEN);
             }
         }

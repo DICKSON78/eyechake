@@ -62,9 +62,7 @@ class DashboardController extends Controller
         // Today's Patients count (Active check-ins in date range)
         $data['summary']['today_patients'] = \App\Models\PatientCheckIn::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -74,11 +72,7 @@ class DashboardController extends Controller
         // Total Patients Registered in date range
         $data['summary']['total_patients_registered'] = Patient::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('check_ins', function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -87,9 +81,7 @@ class DashboardController extends Controller
         // Web Appointment Bookings in date range
         $data['summary']['web_appointment_bookings'] = Appointment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('repliedBy', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -109,9 +101,7 @@ class DashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $revenueQuery->whereIn('patient_item_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $revenueQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             $data['summary']['total_revenue'] = (float) $revenueQuery->sum('patient_item_payments.amount');
@@ -134,9 +124,7 @@ class DashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $dailyQuery->whereIn('patient_item_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $dailyQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             $dailyCollections = (float) $dailyQuery->sum('patient_item_payments.amount');
@@ -153,9 +141,7 @@ class DashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $dailyBillQuery->whereIn('patient_item_bill_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $dailyBillQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $billPaymentsCollections = (float) $dailyBillQuery->sum('patient_item_bill_payments.amount');
@@ -204,9 +190,9 @@ class DashboardController extends Controller
 
                 if ($clinic_id) {
                     $baseRunningQuery->join('users as u', 'expp.created_by', '=', 'u.id')
-                        ->where('u.clinic_id', $clinic_id);
+                        ->where('expp.clinic_id', $clinic_id);
                     $baseImprovementQuery->join('users as u', 'expp.created_by', '=', 'u.id')
-                        ->where('u.clinic_id', $clinic_id);
+                        ->where('expp.clinic_id', $clinic_id);
                 }
 
                 $runningCostQuery = (clone $baseRunningQuery)->where(function($q) use ($runningCostCategories) {
@@ -232,9 +218,7 @@ class DashboardController extends Controller
                 return $this->safeQuery(function() use ($clinic_id, $start_date, $end_date) {
                     return Patient::query()
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                $query->where('clinic_id', $clinic_id);
-                            });
+                            $query->where('clinic_id', $clinic_id);
                         })
                         ->whereDate('created_at', '>=', $start_date)
                         ->whereDate('created_at', '<=', $end_date)
@@ -249,9 +233,7 @@ class DashboardController extends Controller
                     $query = PatientCheckIn::query()
                         ->selectRaw('COUNT(DISTINCT CONCAT(patient_id, "-", DATE(created_at))) as visits')
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                $query->where('clinic_id', $clinic_id);
-                            });
+                            $query->where('clinic_id', $clinic_id);
                         })
                         ->whereDate('created_at', '>=', $start_date)
                         ->whereDate('created_at', '<=', $end_date);
@@ -266,9 +248,7 @@ class DashboardController extends Controller
                 return Consultation::query()
                     ->join('patient_payment_cache_items', 'consultations.payment_cache_item_id', '=', 'patient_payment_cache_items.id')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('consultations.clinic_id', $clinic_id);
                     })
                     ->where('patient_payment_cache_items.status', 'Served')
                     ->whereDate('patient_payment_cache_items.served_at', '>=', $start_date)
@@ -290,9 +270,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * (pmt.amount - COALESCE(pmt.discount, 0))) as net')
                     ->first()->net ?? 0;
@@ -306,9 +284,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * pmt.amount) as net')
                     ->first()->net ?? 0;
@@ -326,9 +302,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * (pmt.amount - COALESCE(pmt.discount, 0))) as net')
                     ->first()->net ?? 0;
@@ -342,9 +316,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * pmt.amount) as net')
                     ->first()->net ?? 0;
@@ -362,9 +334,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * (pmt.amount - COALESCE(pmt.discount, 0))) as net')
                     ->first()->net ?? 0;
@@ -378,9 +348,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * pmt.amount) as net')
                     ->first()->net ?? 0;
@@ -398,9 +366,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * (pmt.amount - COALESCE(pmt.discount, 0))) as net')
                     ->first()->net ?? 0;
@@ -414,9 +380,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * pmt.amount) as net')
                     ->first()->net ?? 0;
@@ -434,9 +398,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * (pmt.amount - COALESCE(pmt.discount, 0))) as net')
                     ->first()->net ?? 0;
@@ -450,9 +412,7 @@ class DashboardController extends Controller
                     ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                     ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                            $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('pmt.clinic_id', $clinic_id);
                     })
                     ->selectRaw('SUM((ppci.unit_price * ppci.quantity) / NULLIF(totals.gross_total, 0) * pmt.amount) as net')
                     ->first()->net ?? 0;
@@ -468,9 +428,7 @@ class DashboardController extends Controller
                     ->whereDate('created_at', '<=', $end_date);
                     
                 if ($clinic_id) {
-                    $pendingBillsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $pendingBillsQuery->where('clinic_id', $clinic_id);
                 }
                 
                 $data['summary']['pending_bills'] = $pendingBillsQuery->sum('amount');
@@ -489,20 +447,20 @@ class DashboardController extends Controller
                     $cacheKey = "dashboard_expenses_by_category_{$clinic_id}_{$start_date}_{$end_date}";
                     $data['statistics']['expenses_by_category'] = Cache::remember($cacheKey, 300, function() use ($clinic_id, $start_date, $end_date) {
                         return $this->safeQuery(function() use ($clinic_id, $start_date, $end_date) {
-                            return DB::select('select exp.category_id, cat.name, sum(expp.amount) as amount from expense_payments as expp inner join expenses as exp on expp.expense_id = exp.id inner join expense_categories as cat on exp.category_id = cat.id inner join users as u on expp.created_by = u.id where u.clinic_id = ? and (date(expp.created_at) between ? and ?) group by exp.category_id', [$clinic_id, $start_date, $end_date]);
+                            return DB::select('select exp.category_id, cat.name, sum(expp.amount) as amount from expense_payments as expp inner join expenses as exp on expp.expense_id = exp.id inner join expense_categories as cat on exp.category_id = cat.id inner join users as u on expp.created_by = u.id where expp.clinic_id = ? and (date(expp.created_at) between ? and ?) group by exp.category_id', [$clinic_id, $start_date, $end_date]);
                         }, []);
                     });
                     $cacheKey = "dashboard_payments_by_channel_{$clinic_id}_{$start_date}_{$end_date}";
                     $data['statistics']['payments_by_channel'] = Cache::remember($cacheKey, 300, function() use ($clinic_id, $start_date, $end_date) {
                         return $this->safeQuery(function() use ($clinic_id, $start_date, $end_date) {
-                            return DB::select('select channel_id, name, sum(amount) as amount from ((select pmt.channel_id, pc.name, sum(pmt.amount - pmt.discount) as amount from patient_item_payments as pmt inner join payment_channels as pc on pmt.channel_id = pc.id inner join users as u on pmt.created_by = u.id where u.clinic_id = ? and (date(pmt.created_at) between ? and ?) group by pmt.channel_id) union (select pmt.channel_id, pc.name, sum(pmt.amount) as amount from patient_item_bill_payments as pmt inner join payment_channels as pc on pmt.channel_id = pc.id inner join users as u on pmt.created_by = u.id where u.clinic_id = ? and (date(pmt.created_at) between ? and ?) group by pmt.channel_id)) as payments group by name', [$clinic_id, $start_date, $end_date, $clinic_id, $start_date, $end_date]);
+                            return DB::select('select channel_id, name, sum(amount) as amount from ((select pmt.channel_id, pc.name, sum(pmt.amount - pmt.discount) as amount from patient_item_payments as pmt inner join payment_channels as pc on pmt.channel_id = pc.id inner join users as u on pmt.created_by = u.id where pmt.clinic_id = ? and (date(pmt.created_at) between ? and ?) group by pmt.channel_id) union (select pmt.channel_id, pc.name, sum(pmt.amount) as amount from patient_item_bill_payments as pmt inner join payment_channels as pc on pmt.channel_id = pc.id inner join users as u on pmt.created_by = u.id where pmt.clinic_id = ? and (date(pmt.created_at) between ? and ?) group by pmt.channel_id)) as payments group by name', [$clinic_id, $start_date, $end_date, $clinic_id, $start_date, $end_date]);
                         }, []);
                     });
                     $data['statistics']['consultations_by_item'] = $this->safeQuery(function() use ($clinic_id, $start_date, $end_date) {
-                        return DB::select('select it.id, it.name, count(ct.id) as consultations from items as it inner join patient_payment_cache_items as ppci on ppci.item_id = it.id inner join consultations as ct on ct.payment_cache_item_id = ppci.id inner join users as u on ct.created_by = u.id where u.clinic_id = ? and ppci.status = ? and (date(ppci.served_at) between ? and ?) and ct.patient_direction = ? and ct.status = ? group by ppci.item_id order by consultations desc', [$clinic_id, 'Served', $start_date, $end_date, 'Direct to Doctor', 'Consulted']);
+                        return DB::select('select it.id, it.name, count(ct.id) as consultations from items as it inner join patient_payment_cache_items as ppci on ppci.item_id = it.id inner join consultations as ct on ct.payment_cache_item_id = ppci.id inner join users as u on ct.created_by = u.id where ct.clinic_id = ? and ppci.status = ? and (date(ppci.served_at) between ? and ?) and ct.patient_direction = ? and ct.status = ? group by ppci.item_id order by consultations desc', [$clinic_id, 'Served', $start_date, $end_date, 'Direct to Doctor', 'Consulted']);
                     }, []);
                     $data['statistics']['top_diagnosis'] = $this->safeQuery(function() use ($clinic_id, $start_date, $end_date) {
-                        return DB::select('select ds.id, ds.name, ds.code, count(cd.id) as consultations from diseases as ds inner join consultation_diagnoses as cd on cd.disease_id = ds.id inner join consultations as ct on cd.consultation_id = ct.id inner join patient_payment_cache_items as ppci on ct.payment_cache_item_id = ppci.id inner join users as u on ct.created_by = u.id where u.clinic_id = ? and ppci.status = ? and (date(ppci.served_at) between ? and ?) and ct.patient_direction = ? and ct.status = ? group by cd.disease_id order by consultations desc limit 10', [$clinic_id, 'Served', $start_date, $end_date, 'Direct to Doctor', 'Consulted']);
+                        return DB::select('select ds.id, ds.name, ds.code, count(cd.id) as consultations from diseases as ds inner join consultation_diagnoses as cd on cd.disease_id = ds.id inner join consultations as ct on cd.consultation_id = ct.id inner join patient_payment_cache_items as ppci on ct.payment_cache_item_id = ppci.id inner join users as u on ct.created_by = u.id where ct.clinic_id = ? and ppci.status = ? and (date(ppci.served_at) between ? and ?) and ct.patient_direction = ? and ct.status = ? group by cd.disease_id order by consultations desc limit 10', [$clinic_id, 'Served', $start_date, $end_date, 'Direct to Doctor', 'Consulted']);
                     }, []);
                 } else {
                     $data['statistics']['expenses_by_category'] = $this->safeQuery(function() use ($start_date, $end_date) {
@@ -546,17 +504,13 @@ class DashboardController extends Controller
                             'amount' => $this->safeQuery(function() use ($clinic_id, $month_start, $month_end) {
                                 return PatientItemPayment::query()
                                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                            $query->where('clinic_id', $clinic_id);
-                                        });
+                                        $query->where('clinic_id', $clinic_id);
                                     })
                                     ->whereDate('created_at', '>=', $month_start)
                                     ->whereDate('created_at', '<=', $month_end)
                                     ->sum(DB::raw('amount - discount')) + PatientItemBillPayment::query()
                                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                            $query->where('clinic_id', $clinic_id);
-                                        });
+                                        $query->where('clinic_id', $clinic_id);
                                     })
                                     ->whereDate('created_at', '>=', $month_start)
                                     ->whereDate('created_at', '<=', $month_end)
@@ -568,9 +522,7 @@ class DashboardController extends Controller
                             'amount' => $this->safeQuery(function() use ($clinic_id, $month_start, $month_end) {
                                 return PatientItemPayment::query()
                                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                            $query->where('clinic_id', $clinic_id);
-                                        });
+                                        $query->where('clinic_id', $clinic_id);
                                     })
                                     ->whereDate('created_at', '>=', $month_start)
                                     ->whereDate('created_at', '<=', $month_end)
@@ -582,9 +534,7 @@ class DashboardController extends Controller
                             'amount' => $this->safeQuery(function() use ($clinic_id, $month_start, $month_end) {
                                 return ExpensePayment::query()
                                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                            $query->where('clinic_id', $clinic_id);
-                                        });
+                                        $query->where('clinic_id', $clinic_id);
                                     })
                                     ->whereDate('created_at', '>=', $month_start)
                                     ->whereDate('created_at', '<=', $month_end)
@@ -596,9 +546,7 @@ class DashboardController extends Controller
                             'amount' => $this->safeQuery(function() use ($clinic_id, $month_start, $month_end) {
                                 return Patient::query()
                                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                            $query->where('clinic_id', $clinic_id);
-                                        });
+                                        $query->where('clinic_id', $clinic_id);
                                     })
                                     ->where('gender', 'Male')
                                     ->whereDate('created_at', '>=', $month_start)
@@ -611,9 +559,7 @@ class DashboardController extends Controller
                             'amount' => $this->safeQuery(function() use ($clinic_id, $month_start, $month_end) {
                                 return Patient::query()
                                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                            $query->where('clinic_id', $clinic_id);
-                                        });
+                                        $query->where('clinic_id', $clinic_id);
                                     })
                                     ->where('gender', 'Female')
                                     ->whereDate('created_at', '>=', $month_start)
@@ -653,9 +599,7 @@ class DashboardController extends Controller
             // Total consultations in date range
             $data['summary']['total_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -664,9 +608,7 @@ class DashboardController extends Controller
             // Consultations today
             $data['summary']['consultations_today'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', Carbon::today()->format('Y-m-d'))
                 ->count();
@@ -674,9 +616,7 @@ class DashboardController extends Controller
             // Pending consultations
             $data['summary']['pending_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Pending')
                 ->whereDate('created_at', '>=', $start_date)
@@ -686,9 +626,7 @@ class DashboardController extends Controller
             // Completed consultations
             $data['summary']['completed_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Consulted')
                 ->whereDate('created_at', '>=', $start_date)
@@ -698,9 +636,7 @@ class DashboardController extends Controller
             // Total patients consulted (distinct patients) - in selected date range
             $data['summary']['total_patients_consulted'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -730,9 +666,7 @@ class DashboardController extends Controller
                 ->where('pmt.amount', '>', 0);
             
             if ($clinic_id) {
-                $item_payments->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $item_payments->where('pmt.clinic_id', $clinic_id);
             }
             
             $bill_payments = DB::table('patient_item_bill_payments as pmt')
@@ -747,9 +681,7 @@ class DashboardController extends Controller
                 ->where('pmt.amount', '>', 0);
             
             if ($clinic_id) {
-                $bill_payments->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $bill_payments->where('pmt.clinic_id', $clinic_id);
             }
             
             // Calculate consultation revenue by item name - exact same logic as DirectorDashboardController
@@ -822,25 +754,19 @@ class DashboardController extends Controller
 
                 $sales = PatientItemPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', $start_date)
                     ->sum(DB::raw('amount - discount')) + PatientItemBillPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', $start_date)
                     ->sum('amount');
 
                 $expenses = ExpensePayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', $start_date)
                     ->sum('amount');
@@ -860,17 +786,13 @@ class DashboardController extends Controller
 
                 $sales = PatientItemPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)
                     ->sum(DB::raw('amount - discount')) + PatientItemBillPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)
@@ -878,9 +800,7 @@ class DashboardController extends Controller
 
                 $expenses = ExpensePayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)
@@ -903,17 +823,13 @@ class DashboardController extends Controller
 
                 $sales = PatientItemPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)
                     ->sum(DB::raw('amount - discount')) + PatientItemBillPayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)
@@ -921,9 +837,7 @@ class DashboardController extends Controller
 
                 $expenses = ExpensePayment::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->whereDate('created_at', '>=', $start_date)
                     ->whereDate('created_at', '<=', $end_date)
@@ -965,9 +879,7 @@ class DashboardController extends Controller
 
                 $male = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('gender', 'Male')
                     ->whereDate('created_at', $start_date)
@@ -975,9 +887,7 @@ class DashboardController extends Controller
 
                 $female = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('gender', 'Female')
                     ->whereDate('created_at', $start_date)
@@ -998,9 +908,7 @@ class DashboardController extends Controller
 
                 $male = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('gender', 'Male')
                     ->whereDate('created_at', '>=', $start_date)
@@ -1009,9 +917,7 @@ class DashboardController extends Controller
 
                 $female = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('gender', 'Female')
                     ->whereDate('created_at', '>=', $start_date)
@@ -1035,9 +941,7 @@ class DashboardController extends Controller
 
                 $male = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('gender', 'Male')
                     ->whereDate('created_at', '>=', $start_date)
@@ -1046,9 +950,7 @@ class DashboardController extends Controller
 
                 $female = Patient::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('gender', 'Female')
                     ->whereDate('created_at', '>=', $start_date)
@@ -1092,9 +994,7 @@ class DashboardController extends Controller
                     // Get all patients who checked in on this date
                     $checkInQuery = PatientCheckIn::query()
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                $query->where('clinic_id', $clinic_id);
-                            });
+                            $query->where('clinic_id', $clinic_id);
                         })
                         ->whereDate('created_at', $start_date);
                     
@@ -1107,9 +1007,7 @@ class DashboardController extends Controller
                     foreach ($patientsOnDate as $patientId) {
                         $previousCheckIns = PatientCheckIn::query()
                             ->when($clinic_id, function ($query) use ($clinic_id) {
-                                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                    $query->where('clinic_id', $clinic_id);
-                                });
+                                $query->where('clinic_id', $clinic_id);
                             })
                             ->where('patient_id', $patientId)
                             ->whereDate('created_at', '<', $start_date)
@@ -1138,9 +1036,7 @@ class DashboardController extends Controller
                     // Get all unique patients who checked in during this month
                     $checkInQuery = PatientCheckIn::query()
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                $query->where('clinic_id', $clinic_id);
-                            });
+                            $query->where('clinic_id', $clinic_id);
                         })
                         ->whereDate('created_at', '>=', $start_date)
                         ->whereDate('created_at', '<=', $end_date);
@@ -1154,9 +1050,7 @@ class DashboardController extends Controller
                     foreach ($patientsInMonth as $patientId) {
                         $previousCheckIns = PatientCheckIn::query()
                             ->when($clinic_id, function ($query) use ($clinic_id) {
-                                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                    $query->where('clinic_id', $clinic_id);
-                                });
+                                $query->where('clinic_id', $clinic_id);
                             })
                             ->where('patient_id', $patientId)
                             ->whereDate('created_at', '<', $start_date)
@@ -1187,9 +1081,7 @@ class DashboardController extends Controller
                     // Get all unique patients who checked in during this year
                     $checkInQuery = PatientCheckIn::query()
                         ->when($clinic_id, function ($query) use ($clinic_id) {
-                            $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                $query->where('clinic_id', $clinic_id);
-                            });
+                            $query->where('clinic_id', $clinic_id);
                         })
                         ->whereDate('created_at', '>=', $start_date)
                         ->whereDate('created_at', '<=', $end_date);
@@ -1203,9 +1095,7 @@ class DashboardController extends Controller
                     foreach ($patientsInYear as $patientId) {
                         $previousCheckIns = PatientCheckIn::query()
                             ->when($clinic_id, function ($query) use ($clinic_id) {
-                                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                                    $query->where('clinic_id', $clinic_id);
-                                });
+                                $query->where('clinic_id', $clinic_id);
                             })
                             ->where('patient_id', $patientId)
                             ->whereDate('created_at', '<', $start_date)
@@ -1245,9 +1135,7 @@ class DashboardController extends Controller
             // Get all patients who checked in during the period
             $checkInQuery = PatientCheckIn::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date);
@@ -1261,9 +1149,7 @@ class DashboardController extends Controller
             foreach ($patientsInPeriod as $patientId) {
                 $previousCheckIns = PatientCheckIn::query()
                     ->when($clinic_id, function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $query->where('clinic_id', $clinic_id);
                     })
                     ->where('patient_id', $patientId)
                     ->whereDate('created_at', '<', $start_date)
@@ -1279,9 +1165,7 @@ class DashboardController extends Controller
             // Outside clients: Patients with information source indicating external/referral
             $outsideClients = Patient::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereIn('id', $patientsInPeriod)
                 ->whereHas('information_source', function ($query) {

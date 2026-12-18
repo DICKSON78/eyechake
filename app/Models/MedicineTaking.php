@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MedicineTaking extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $table = 'medicine_taking';
 
@@ -22,11 +23,6 @@ class MedicineTaking extends Model
         'scheduled_time' => 'datetime:H:i',
         'taken_at' => 'datetime',
     ];
-
-    public function clinic()
-    {
-        return $this->belongsTo(Clinic::class, 'clinic_id');
-    }
 
     public function patient()
     {

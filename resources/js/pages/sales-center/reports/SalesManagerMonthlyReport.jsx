@@ -37,6 +37,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useToast } from "../../../hooks";
 import { formatError, hasReportAccess } from "../../../helpers";
 import { downloadHTMLAsPDF } from "../../../helpers/pdfDownload";
+import { saveMonthlyReport } from "../../../helpers/employeeReports";
 
 const SalesManagerMonthlyReport = () => {
   const addToast = useToast();
@@ -51,7 +52,7 @@ const SalesManagerMonthlyReport = () => {
     const privileges = user.privileges || {};
     
     // Admins have access to all pages without checking privileges
-    const isAdmin = user.role === "Admin" || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
+    const isAdmin = ["Admin", "Director"].includes(user.role) || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
     
     if (!isAdmin && !hasReportAccess(privileges, 'sales_center', 'sales_manager_monthly_report')) {
       addToast({ 
@@ -272,30 +273,14 @@ const SalesManagerMonthlyReport = () => {
         endDate: endDate?.toISOString(),
       };
       
-      let apiId = currentReportId;
-      if (currentReportId) {
-        await window.axios.put(`api/employee-reports/${currentReportId}`, {
-          report_type: "Monthly",
-          report_date: startDate ? startDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          end_date: endDate ? endDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          activities_completed: JSON.stringify({ ...reportData, _report_type: "sales_manager_report" }),
-          achievements: "",
-          additional_notes: "",
-        });
-      } else {
-        const res = await window.axios.post("api/employee-reports", {
-          report_type: "Monthly",
-          report_date: startDate ? startDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          end_date: endDate ? endDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          activities_completed: JSON.stringify({ ...reportData, _report_type: "sales_manager_report" }),
-          achievements: "",
-          additional_notes: "",
-        });
-        apiId = res?.data?.data?.id;
-        setCurrentReportId(apiId);
-      }
-      
-      setCurrentReportId(reportId);
+      const id = await saveMonthlyReport({
+        id: currentReportId,
+        type: "sales_manager_report",
+        form: reportData,
+        startDate,
+        endDate,
+      });
+      setCurrentReportId(id);
       loadSavedReports();
       
       addToast({

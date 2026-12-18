@@ -2,19 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Preference extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     public $timestamps = false;
 
     protected $fillable = ['clinic_id', 'key', 'value'];
-
-    public function clinic()
-    {
-        return $this->belongsTo(Clinic::class, 'clinic_id');
-    }
 }

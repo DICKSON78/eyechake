@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Card,
@@ -38,7 +38,7 @@ import {
   MarkunreadMailbox as AttemptsIcon
 } from '@mui/icons-material';
 import InfoCard from '../../dashboard/InfoCard';
-import { useFetch, useToast } from '../../../hooks';
+import { useFetch } from '../../../hooks';
 import { numberFormat, formatDate } from '../../../helpers';
 import ChartWrapper from '../../../components/ChartWrapper';
 import Page from '../../../components/Page';
@@ -55,39 +55,18 @@ import {
   indigo
 } from '@mui/material/colors';
 
+const RANGES = { '7days': 'Last 7 Days', '30days': 'Last 30 Days', '90days': 'Last 90 Days' };
+
 const MarketingContactAnalytics = () => {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [data, setData] = useState(null);
   const [dateRange, setDateRange] = useState('7days');
-  const addToast = useToast();
 
-  const { data: analyticsData, loading: analyticsLoading } = useFetch(
+  const { data: response, loading, error } = useFetch(
     '/api/crm-reports/marketing-contact-analytics',
-    { date_range: dateRange },
-    true
+    { date_range: dateRange }
   );
+  const data = response?.data;
 
-  useEffect(() => {
-    if (analyticsData) {
-      console.log('Marketing Analytics Data:', analyticsData);
-      // Backend returns: {message, data: {...}} - we need the nested data
-      if (analyticsData.data) {
-        setData(analyticsData.data);
-      } else {
-        setData(analyticsData);
-      }
-      setLoading(false);
-    }
-  }, [analyticsData]);
-
-  useEffect(() => {
-    console.log('Data State:', data);
-    console.log('Loading State:', analyticsLoading);
-    console.log('Error State:', error);
-  }, [data, analyticsLoading, error]);
-
-  if (loading || analyticsLoading) {
+  if (loading || (!data && !error)) {
     return (
       <Page title="Marketing Contact Analytics">
         <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -238,11 +217,6 @@ const MarketingContactAnalytics = () => {
     data?.summary?.unreachable_count || 0,
   ];
 
-  // Success rate
-  const successRate = data?.summary?.total_contacts > 0 
-    ? Math.round((data?.summary?.called_count / data?.summary?.total_contacts) * 100) 
-    : 0;
-
   return (
     <Page title="Marketing Contact Analytics">
       <Box sx={{ p: 3 }}>
@@ -263,18 +237,12 @@ const MarketingContactAnalytics = () => {
                 Marketing Contact Analytics
               </Typography>
               <Typography variant="body1" sx={{ opacity: 0.9, maxWidth: 600 }}>
-                Analyze contact patterns, call success rates, and marketer performance with real-time data visualization
+                Calls made in the period, and patients registered in the period who have not been called yet
               </Typography>
               <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mt: 2 }}>
                 <Chip
-                  label="Live Data"
+                  label={RANGES[dateRange]}
                   color="success"
-                  size="small"
-                  sx={{ fontWeight: 'bold' }}
-                />
-                <Chip
-                  label="7-Day Analysis"
-                  color="info"
                   size="small"
                   sx={{ fontWeight: 'bold' }}
                 />
@@ -333,28 +301,6 @@ const MarketingContactAnalytics = () => {
             />
           </Grid>
 
-          {/* Additional metrics if available */}
-          {data?.summary?.success_rate !== undefined && (
-            <Grid item xs={12} sm={6} md={3}>
-              <InfoCard
-                title="Success Rate"
-                count={`${data?.summary?.success_rate || successRate}%`}
-                icon={<CheckIcon />}
-                color={teal[500]}
-              />
-            </Grid>
-          )}
-
-          {data?.summary?.avg_attempts !== undefined && (
-            <Grid item xs={12} sm={6} md={3}>
-              <InfoCard
-                title="Avg Attempts"
-                count={data?.summary?.avg_attempts || 0}
-                icon={<AttemptsIcon />}
-                color={purple[500]}
-              />
-            </Grid>
-          )}
         </Grid>
 
         {/* Charts Section - Two charts covering full width equally */}
@@ -414,131 +360,6 @@ const MarketingContactAnalytics = () => {
           </Grid>
         </Grid>
 
-        {/* Marketer Performance Section */}
-        {data?.marketer_performance && data.marketer_performance.length > 0 && (
-          <Grid container spacing={3} sx={{ mb: 4 }}>
-            <Grid item xs={12}>
-              <Card sx={{ boxShadow: '0 2px 12px rgba(0,0,0,0.08)', borderRadius: 2 }}>
-                <CardHeader 
-                  title="Marketer Performance" 
-                  titleTypographyProps={{ variant: "h6", fontWeight: 600 }}
-                  sx={{ pb: 0 }}
-                />
-                <Divider />
-                <CardContent sx={{ p: 2 }}>
-                  <Grid container spacing={2}>
-                    {data.marketer_performance.map((marketer, index) => (
-                      <Grid item xs={12} sm={6} md={4} key={index}>
-                        <Paper
-                          elevation={0}
-                          sx={{
-                            p: 2.5,
-                            border: `2px solid #f0f0f0`,
-                            borderRadius: 2,
-                            transition: 'all 0.3s ease',
-                            '&:hover': {
-                              borderColor: green[300],
-                              boxShadow: `0 4px 12px rgba(76, 175, 80, 0.2)`,
-                              transform: 'translateY(-2px)',
-                            },
-                          }}
-                        >
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                            <Box
-                              sx={{
-                                width: 48,
-                                height: 48,
-                                borderRadius: '50%',
-                                bgcolor: green[100],
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              <PersonIcon sx={{ fontSize: 24, color: green[600] }} />
-                            </Box>
-                            <Box>
-                              <Typography variant="subtitle1" fontWeight={600}>
-                                {marketer.name}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                Total: {numberFormat(marketer.total_contacts)} contacts
-                              </Typography>
-                            </Box>
-                          </Box>
-                          
-                          <Grid container spacing={1}>
-                            <Grid item xs={4}>
-                              <Box sx={{ textAlign: 'center' }}>
-                                <Typography variant="h6" fontWeight={700} color={green[600]}>
-                                  {numberFormat(marketer.called || 0)}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                  Called
-                                </Typography>
-                              </Box>
-                            </Grid>
-                            <Grid item xs={4}>
-                              <Box sx={{ textAlign: 'center' }}>
-                                <Typography variant="h6" fontWeight={700} color={orange[600]}>
-                                  {numberFormat(marketer.not_called || 0)}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                  Pending
-                                </Typography>
-                              </Box>
-                            </Grid>
-                            <Grid item xs={4}>
-                              <Box sx={{ textAlign: 'center' }}>
-                                <Typography variant="h6" fontWeight={700} color={red[600]}>
-                                  {numberFormat(marketer.unreachable || 0)}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                  Unreachable
-                                </Typography>
-                              </Box>
-                            </Grid>
-                          </Grid>
-                          
-                          <Box sx={{ mt: 2 }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                              <Typography variant="caption" color="text.secondary">
-                                Success Rate
-                              </Typography>
-                              <Typography variant="caption" fontWeight={600}>
-                                {marketer.success_rate || 
-                                  (marketer.total_contacts > 0 
-                                    ? Math.round((marketer.called / marketer.total_contacts) * 100) 
-                                    : 0)}%
-                              </Typography>
-                            </Box>
-                            <LinearProgress
-                              variant="determinate"
-                              value={marketer.success_rate || 
-                                (marketer.total_contacts > 0 
-                                  ? (marketer.called / marketer.total_contacts) * 100 
-                                  : 0)}
-                              sx={{
-                                height: 6,
-                                borderRadius: 3,
-                                bgcolor: '#f0f0f0',
-                                '& .MuiLinearProgress-bar': {
-                                  bgcolor: green[500],
-                                  borderRadius: 3,
-                                },
-                              }}
-                            />
-                          </Box>
-                        </Paper>
-                      </Grid>
-                    ))}
-                  </Grid>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
-        )}
-
         {/* Detailed Table */}
         <Card sx={{ boxShadow: '0 2px 12px rgba(0,0,0,0.08)', borderRadius: 2 }}>
           <CardHeader 
@@ -569,7 +390,6 @@ const MarketingContactAnalytics = () => {
                     <TableCell><strong>Phone</strong></TableCell>
                     <TableCell><strong>Status</strong></TableCell>
                     <TableCell><strong>Last Contact Date</strong></TableCell>
-                    <TableCell align="center"><strong>Attempts</strong></TableCell>
                     <TableCell><strong>Marketer</strong></TableCell>
                   </TableRow>
                 </TableHead>
@@ -613,17 +433,10 @@ const MarketingContactAnalytics = () => {
                           ? formatDate(contact.last_contact_date)
                           : 'Never'}
                       </TableCell>
-                      <TableCell align="center">
-                        <Chip
-                          label={contact.contact_attempts || 0}
-                          size="small"
-                          sx={{ bgcolor: '#f5f5f5', fontWeight: 500 }}
-                        />
-                      </TableCell>
                       <TableCell>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                           <PersonIcon fontSize="small" sx={{ color: blue[500], fontSize: 16 }} />
-                          {contact.marketer_name}
+                          {contact.marketer_name || '—'}
                         </Box>
                       </TableCell>
                     </TableRow>

@@ -37,12 +37,8 @@ class LeadGenerationController extends Controller
                 ->when($clinic_id, function ($q) use ($clinic_id) {
                     // Filter by either the patient creator's clinic or any check-in creator's clinic
                     $q->where(function ($query) use ($clinic_id) {
-                        $query->whereHas('creator', function ($q2) use ($clinic_id) {
+                        $query->where('clinic_id', $clinic_id)->orWhereHas('check_ins', function ($q2) use ($clinic_id) {
                             $q2->where('clinic_id', $clinic_id);
-                        })->orWhereHas('check_ins', function ($q2) use ($clinic_id) {
-                            $q2->whereHas('creator', function ($q3) use ($clinic_id) {
-                                $q3->where('clinic_id', $clinic_id);
-                            });
                         });
                     });
                 });

@@ -32,7 +32,7 @@ class SendConsultationMessageJob implements ShouldQueue
      */
     public function handle()
     {
-        $clinic = $this->consultation->creator?->clinic;
+        $clinic = $this->consultation->clinic;
 
         if ($clinic) {
             $send_messages = Preference::where('clinic_id', $clinic->id)

@@ -12,6 +12,7 @@ import Occupations from "./occupations/Occupations";
 import ClinicDetails from "./ClinicDetails";
 import Preferences from "./Preferences";
 import Clinics from "./clinics/Clinics";
+import { canManageClinics } from "../../helpers/activeClinic";
 import PerformanceTargets from "./performance-targets/PerformanceTargets";
 
 const SettingsRoutes = () => {
@@ -59,7 +60,7 @@ const SettingsRoutes = () => {
       />
       <Route
         path="/clinics"
-        element={window.user && window.user.role === "Admin" ? <Clinics /> : null}
+        element={canManageClinics(window.user) ? <Clinics /> : null}
       />
       <Route
         path="/performance-targets"

@@ -39,9 +39,7 @@ class PrestigeClientsController extends Controller
             // 2. Filter by clinic if applicable (via check-ins)
             if ($clinic_id) {
                 $query->whereHas('check_ins', function ($q2) use ($clinic_id) {
-                    $q2->whereHas('creator', function ($q3) use ($clinic_id) {
-                        $q3->where('clinic_id', $clinic_id);
-                    });
+                    $q2->where('clinic_id', $clinic_id);
                 });
             }
 

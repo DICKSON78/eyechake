@@ -34,6 +34,7 @@ const OptometryPerformanceReportCard = ({ user, editable = false, refreshTrigger
   const [editedRemarks, setEditedRemarks] = useState('');
   const [editedRecommendations, setEditedRecommendations] = useState('');
   const [patchLoading, setPatchLoading] = useState(false);
+  const [currentFilter, setCurrentFilter] = useState({});
 
   // Safe toast destructuring
   const toastHook = useToast();
@@ -184,6 +185,38 @@ const OptometryPerformanceReportCard = ({ user, editable = false, refreshTrigger
 
   const handleRefresh = () => fetchData();
 
+  const handleFilterChange = (filterParams) => {
+    console.log('handleFilterChange called with:', filterParams);
+    setCurrentFilter(filterParams);
+    
+    // Convert month/year to start_date and end_date format
+    const { month, year } = filterParams;
+    let apiUrl = '/api/performance-reports/optometry';
+    
+    if (month && year) {
+      // Create start_date (first day of month) and end_date (last day of month)
+      const startDate = new Date(year, month - 1, 1); // month is 1-based, Date constructor is 0-based
+      const endDate = new Date(year, month, 0); // Last day of previous month (which is our target month)
+      
+      const startDateStr = startDate.toISOString().split('T')[0];
+      const endDateStr = endDate.toISOString().split('T')[0];
+      
+      const queryParams = new URLSearchParams({
+        start_date: startDateStr,
+        end_date: endDateStr
+      });
+      
+      apiUrl += '?' + queryParams.toString();
+      
+      console.log('Filter API URL:', apiUrl);
+      console.log('Date range:', startDateStr, 'to', endDateStr);
+    }
+    
+    console.log('Calling fetchData with URL:', apiUrl);
+    // Fetch data with filters
+    fetchData(apiUrl);
+  };
+
   if (performanceLoading && !performanceData) {
     return (
       <Page title="Optometry Report Card">
@@ -297,6 +330,7 @@ const OptometryPerformanceReportCard = ({ user, editable = false, refreshTrigger
           department="optometry"
           date={new Date().toISOString().split('T')[0]}
           onRefresh={handleRefresh}
+          onFilterChange={handleFilterChange}
           recommendations={
             Array.isArray(calculatedData?.recommendations)
               ? calculatedData.recommendations.join('\n')

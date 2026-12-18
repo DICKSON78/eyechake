@@ -69,9 +69,7 @@ class PatientWaitingTimesController extends Controller
 
             // Default allow: only restrict by clinic if user exists and is not admin
             if ($user && !$user->is_admin) {
-                $query->whereHas('patient.creator', function ($q) use ($user) {
-                    $q->where('clinic_id', $user->clinic_id);
-                });
+                $query->where('clinic_id', $user->clinic_id);
             }
 
             if ($status) {
@@ -278,9 +276,7 @@ class PatientWaitingTimesController extends Controller
                     ->where('patient_waiting_times.status', 'in_treatment');
 
         if ($user && !$user->is_admin) {
-            $query->whereHas('patient.creator', function ($q) use ($user) {
-                $q->where('clinic_id', $user->clinic_id);
-            });
+            $query->where('clinic_id', $user->clinic_id);
         }
 
         $stuckPatients = $query->get();
@@ -412,9 +408,7 @@ class PatientWaitingTimesController extends Controller
             $query = PatientWaitingTime::whereDate('registration_time', $date);
 
             if ($user && !$user->is_admin) {
-                $query->whereHas('patient.creator', function ($q) use ($user) {
-                    $q->where('clinic_id', $user->clinic_id);
-                });
+                $query->where('clinic_id', $user->clinic_id);
             }
 
             // Debug: Get all records for today to see what we have
@@ -719,9 +713,7 @@ class PatientWaitingTimesController extends Controller
                     ->whereIn('patient_waiting_times.status', ['in_treatment', 'waiting']);
 
         if ($user && !$user->is_admin) {
-            $query->whereHas('patient.creator', function ($q) use ($user) {
-                $q->where('clinic_id', $user->clinic_id);
-            });
+            $query->where('clinic_id', $user->clinic_id);
         }
 
         $stuckPatients = $query->get();

@@ -7,6 +7,7 @@ use App\Models\Clinic;
 use App\Models\Department;
 use App\Models\Preference;
 use App\Models\UserPrivilege;
+use App\Support\ClinicContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -66,6 +67,15 @@ class AuthController extends Controller
                     null,
                     Response::HTTP_UNAUTHORIZED,
                     'Incorrect password.'
+                );
+            }
+
+            // Employees of a closed clinic cannot work; the Director still can.
+            if (!$user->canManageClinics() && $user->clinic?->status !== 'Active') {
+                return $this->sendResponse(
+                    null,
+                    Response::HTTP_FORBIDDEN,
+                    'Your clinic is not active. Please contact the Director.'
                 );
             }
 
@@ -189,6 +199,14 @@ class AuthController extends Controller
         // Set privileges using setAttribute to override the accessor
         $user->setAttribute('privileges', $normalized);
 
-        return $this->sendResponse($user, Response::HTTP_OK, 'Success.');
+        // Used by the clinic switcher. Set on the array, not the model, so it is never saved.
+        $data = $user->toArray();
+        $data['home_clinic_id'] = ClinicContext::homeId();
+        $data['can_manage_clinics'] = $user->canManageClinics();
+        $data['clinics'] = $user->canManageClinics()
+            ? Clinic::orderBy('id')->get(['id', 'name', 'status'])
+            : [];
+
+        return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
     }
 }

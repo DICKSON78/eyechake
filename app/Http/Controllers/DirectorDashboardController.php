@@ -47,9 +47,7 @@ class DirectorDashboardController extends Controller
         // Today's Patients count (Active check-ins in date range)
         $data['summary']['today_patients'] = \App\Models\PatientCheckIn::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -59,11 +57,7 @@ class DirectorDashboardController extends Controller
         // Total Patients Registered in date range
         $data['summary']['total_patients_registered'] = Patient::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('check_ins', function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -72,9 +66,7 @@ class DirectorDashboardController extends Controller
         // Web Appointment Bookings in date range
         $data['summary']['web_appointment_bookings'] = Appointment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('repliedBy', function ($q) use ($clinic_id) {
-                    $q->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -94,9 +86,7 @@ class DirectorDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $revenueQuery->whereIn('patient_item_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $revenueQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             // Use net amount (amount - discount) to match Daily Cash Collection subtotal
@@ -115,9 +105,7 @@ class DirectorDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $billPaymentsQuery->whereIn('patient_item_bill_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $billPaymentsQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $billPayments = (float) $billPaymentsQuery->sum('patient_item_bill_payments.amount');
@@ -137,9 +125,7 @@ class DirectorDashboardController extends Controller
                 ->where('amount', '>', 0);
             
             if ($clinic_id) {
-                $expensesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $expensesQuery->where('clinic_id', $clinic_id);
             }
             
             $data['summary']['total_expenses'] = (float) ($expensesQuery->sum('amount') ?? 0);
@@ -171,9 +157,7 @@ class DirectorDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $dailyItemQuery->whereIn('patient_item_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $dailyItemQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             // Use net amount (amount - discount) to match Daily Cash Collection subtotal
@@ -192,9 +176,7 @@ class DirectorDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $dailyBillQuery->whereIn('patient_item_bill_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $dailyBillQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $billPaymentsCollections = (float) $dailyBillQuery->sum('patient_item_bill_payments.amount');
@@ -207,9 +189,7 @@ class DirectorDashboardController extends Controller
         // Pending bills: total amount of bills with status 'Pending' created in date range
         $data['summary']['pending_bills'] = PatientItemBill::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('status', 'Pending')
             ->whereDate('created_at', '>=', $start_date)
@@ -252,9 +232,9 @@ class DirectorDashboardController extends Controller
 
             if ($clinic_id) {
                 $baseRunningQuery->join('users as u', 'expp.created_by', '=', 'u.id')
-                    ->where('u.clinic_id', $clinic_id);
+                    ->where('expp.clinic_id', $clinic_id);
                 $baseImprovementQuery->join('users as u', 'expp.created_by', '=', 'u.id')
-                    ->where('u.clinic_id', $clinic_id);
+                    ->where('expp.clinic_id', $clinic_id);
             }
 
             $runningCostQuery = (clone $baseRunningQuery)->where(function($q) use ($runningCostCategories) {
@@ -280,9 +260,7 @@ class DirectorDashboardController extends Controller
             // Total patients seen (Consulted) in date range
             $data['summary']['total_patients_seen'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Consulted')
                 ->whereDate('created_at', '>=', $start_date)
@@ -295,9 +273,7 @@ class DirectorDashboardController extends Controller
                 ->whereIn('status', ['waiting', 'in_treatment'])
                 ->when($clinic_id, function ($query) use ($clinic_id) {
                     $query->whereHas('patient.check_ins', function ($q) use ($clinic_id) {
-                        $q->whereHas('payment_cache.items.creator', function ($userQuery) use ($clinic_id) {
-                            $userQuery->where('clinic_id', $clinic_id);
-                        });
+                        $q->where('clinic_id', $clinic_id);
                     });
                 });
             $data['summary']['total_patients_waiting'] = $waitingQuery->count();
@@ -324,9 +300,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.amount', '>', 0);
             
             if ($clinic_id) {
-                $item_payments->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $item_payments->where('pmt.clinic_id', $clinic_id);
             }
             
             $bill_payments = DB::table('patient_item_bill_payments as pmt')
@@ -341,9 +315,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.amount', '>', 0);
             
             if ($clinic_id) {
-                $bill_payments->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $bill_payments->where('pmt.clinic_id', $clinic_id);
             }
             
             // Calculate consultation revenue by item name - exact same logic as main dashboard
@@ -406,9 +378,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereIn('pmt.created_by', function($s) use ($clinic_id) {
-                        $s->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('pmt.clinic_id', $clinic_id);
                 })
                 ->sum(DB::raw('pmt.amount - COALESCE(pmt.discount, 0)'));
 
@@ -419,9 +389,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereIn('pmt.created_by', function($s) use ($clinic_id) {
-                        $s->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('pmt.clinic_id', $clinic_id);
                 })
                 ->sum('pmt.amount');
 
@@ -438,9 +406,7 @@ class DirectorDashboardController extends Controller
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date);
             if ($clinic_id) {
-                $pendingBillsQuery->whereIn('created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $pendingBillsQuery->where('clinic_id', $clinic_id);
             }
             $data['summary']['pending_bills'] = (float) $pendingBillsQuery->sum('amount');
         } catch (\Exception $e) {
@@ -458,9 +424,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereIn('pmt.created_by', function($s) use ($clinic_id) {
-                        $s->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('pmt.clinic_id', $clinic_id);
                 })
                 ->sum(DB::raw('pmt.amount - COALESCE(pmt.discount, 0)'));
             $data['summary']['lens'] = $lensCash;
@@ -479,9 +443,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($q) use ($clinic_id) {
-                    $q->whereIn('pmt.created_by', function($s) use ($clinic_id) {
-                        $s->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $q->where('pmt.clinic_id', $clinic_id);
                 })
                 ->sum(DB::raw('pmt.amount - COALESCE(pmt.discount, 0)'));
             $data['summary']['frame'] = $frameCash;
@@ -497,9 +459,7 @@ class DirectorDashboardController extends Controller
                 ->where('created_at', '<=', $end_date . ' 23:59:59')
                 ->where('discount', '>', 0);
             if ($clinic_id) {
-                $discountQuery->whereIn('created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $discountQuery->where('clinic_id', $clinic_id);
             }
             $data['summary']['discount'] = (float) $discountQuery->sum('discount');
         } catch (\Exception $e) {
@@ -517,9 +477,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -532,9 +490,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -552,7 +508,7 @@ class DirectorDashboardController extends Controller
                 ->where('ppci.consultation_type_id', 4);
             
             if ($clinic_id) {
-                $consultationPurchasesQuery->where('u.clinic_id', $clinic_id);
+                $consultationPurchasesQuery->where('ppc.clinic_id', $clinic_id);
             }
             
             $data['summary']['consultation_purchases'] = $consultationPurchasesQuery->sum(DB::raw('COALESCE(it.unit_buying_price, 0) * ppci.quantity')) ?? 0;
@@ -576,9 +532,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -592,9 +546,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -613,7 +565,7 @@ class DirectorDashboardController extends Controller
                 ->whereRaw('LOWER(ct.name) = ?', ['pharmacy']);
             
             if ($clinic_id) {
-                $pharmacyPurchasesQuery->where('u.clinic_id', $clinic_id);
+                $pharmacyPurchasesQuery->where('ppc.clinic_id', $clinic_id);
             }
             
             $data['summary']['pharmacy_purchases'] = $pharmacyPurchasesQuery->sum(DB::raw('COALESCE(it.unit_buying_price, 0) * ppci.quantity')) ?? 0;
@@ -639,9 +591,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -657,9 +607,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -679,7 +627,7 @@ class DirectorDashboardController extends Controller
                 ->where('it.item_type_id', '!=', 4);
             
             if ($clinic_id) {
-                $glassPurchasesQuery->where('u.clinic_id', $clinic_id);
+                $glassPurchasesQuery->where('ppc.clinic_id', $clinic_id);
             }
             
             $data['summary']['glass_purchases'] = $glassPurchasesQuery->sum(DB::raw('COALESCE(it.unit_buying_price, 0) * ppci.quantity')) ?? 0;
@@ -703,9 +651,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -719,9 +665,7 @@ class DirectorDashboardController extends Controller
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereIn('pmt.created_by', function($q) use ($clinic_id) {
-                        $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('pmt.clinic_id', $clinic_id);
                 })
                 ->selectRaw('SUM(ppci.unit_price * ppci.quantity) as net')
                 ->first()->net ?? 0);
@@ -739,7 +683,7 @@ class DirectorDashboardController extends Controller
                 ->where('it.item_type_id', 4);
             
             if ($clinic_id) {
-                $framePurchasesQuery->where('u.clinic_id', $clinic_id);
+                $framePurchasesQuery->where('ppc.clinic_id', $clinic_id);
             }
             
             $data['summary']['frame_purchases'] = $framePurchasesQuery->sum(DB::raw('COALESCE(it.unit_buying_price, 0) * ppci.quantity')) ?? 0;
@@ -766,9 +710,7 @@ class DirectorDashboardController extends Controller
         try {
             $data['summary']['consulted_patients'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Consulted')
                 ->whereDate('created_at', '>=', $start_date)
@@ -784,9 +726,7 @@ class DirectorDashboardController extends Controller
             // Total consultations in date range
             $data['summary']['total_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', '>=', $start_date)
                 ->whereDate('created_at', '<=', $end_date)
@@ -795,9 +735,7 @@ class DirectorDashboardController extends Controller
             // Consultations today
             $data['summary']['consultations_today'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', Carbon::today()->format('Y-m-d'))
                 ->count();
@@ -805,9 +743,7 @@ class DirectorDashboardController extends Controller
             // Pending consultations
             $data['summary']['pending_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Pending')
                 ->whereDate('created_at', '>=', $start_date)
@@ -817,9 +753,7 @@ class DirectorDashboardController extends Controller
             // Completed consultations
             $data['summary']['completed_consultations'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->where('status', 'Consulted')
                 ->whereDate('created_at', '>=', $start_date)
@@ -829,9 +763,7 @@ class DirectorDashboardController extends Controller
             // Total patients consulted (distinct patients) - today only
             $data['summary']['total_patients_consulted'] = Consultation::query()
                 ->when($clinic_id, function ($query) use ($clinic_id) {
-                    $query->whereHas('creator', function ($q) use ($clinic_id) {
-                        $q->where('clinic_id', $clinic_id);
-                    });
+                    $query->where('clinic_id', $clinic_id);
                 })
                 ->whereDate('created_at', Carbon::today()->format('Y-m-d'))
                 ->distinct()
@@ -849,17 +781,13 @@ class DirectorDashboardController extends Controller
         // Total Transactions
         $data['summary']['total_transactions'] = PatientItemPayment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
             ->count() + PatientItemBillPayment::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -889,7 +817,7 @@ class DirectorDashboardController extends Controller
                         GROUP BY item_payment_id
                     ) as totals ON ppci.item_payment_id = totals.item_payment_id
                     WHERE pip.created_at >= ? AND pip.created_at <= ?
-                        AND pip.created_by IN (SELECT id FROM users WHERE clinic_id = ?)
+                        AND pip.clinic_id = ?
                     
                     UNION ALL
                     
@@ -908,7 +836,7 @@ class DirectorDashboardController extends Controller
                         GROUP BY bill_id
                     ) as totals ON ppci.bill_id = totals.bill_id
                     WHERE pibp.created_at >= ? AND pibp.created_at <= ?
-                        AND pibp.created_by IN (SELECT id FROM users WHERE clinic_id = ?)
+                        AND pibp.clinic_id = ?
                 ) as combined
                 GROUP BY category_name
                 ORDER BY total_sales DESC
@@ -992,7 +920,7 @@ class DirectorDashboardController extends Controller
                         GROUP BY item_payment_id
                     ) as totals ON ppci.item_payment_id = totals.item_payment_id
                     WHERE pip.created_at >= ? AND pip.created_at <= ?
-                        AND pip.created_by IN (SELECT id FROM users WHERE clinic_id = ?)
+                        AND pip.clinic_id = ?
                     
                     UNION ALL
                     
@@ -1014,7 +942,7 @@ class DirectorDashboardController extends Controller
                         GROUP BY bill_id
                     ) as totals ON ppci.bill_id = totals.bill_id
                     WHERE pibp.created_at >= ? AND pibp.created_at <= ?
-                        AND pibp.created_by IN (SELECT id FROM users WHERE clinic_id = ?)
+                        AND pibp.clinic_id = ?
                 ) as combined
                 GROUP BY item_id, item_name, category_name
                 ORDER BY total_sales DESC
@@ -1077,6 +1005,21 @@ class DirectorDashboardController extends Controller
         } catch (\Exception $e) {
             \Log::error('Error calculating top_selling_items', ['error' => $e->getMessage()]);
             $data['statistics']['top_selling_items'] = [];
+        }
+
+        // Get SMS balance from MACKSMS API
+        try {
+            $mackSmsService = new \App\Http\Services\MackSmsService();
+            $smsBalanceResult = $mackSmsService->getBalance();
+            
+            if ($smsBalanceResult && isset($smsBalanceResult['success']) && $smsBalanceResult['success'] === true) {
+                $data['summary']['sms_balance'] = $smsBalanceResult['sms_balance'] ?? 0;
+            } else {
+                $data['summary']['sms_balance'] = 0;
+            }
+        } catch (\Exception $e) {
+            \Log::error('Error getting SMS balance', ['error' => $e->getMessage()]);
+            $data['summary']['sms_balance'] = 0;
         }
 
         return $this->sendResponse($data, Response::HTTP_OK, 'Director Dashboard data retrieved successfully.');

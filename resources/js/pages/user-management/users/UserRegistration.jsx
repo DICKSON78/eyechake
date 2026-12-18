@@ -39,7 +39,6 @@ import Form from "../../../components/Form";
 import TextField from "../../../components/TextField";
 import DatePicker from "../../../components/DatePicker";
 import Select from "../../../components/Select";
-import SelectClinic from "../../../components/SelectClinic";
 
 import { useFetch, usePost, useToast } from "../../../hooks";
 import { formatDateForDb, formatError, getPrivileges, getPrivilegesForDepartment } from "../../../helpers";
@@ -50,7 +49,6 @@ const UserRegistration = () => {
 
   const modalRef = useRef();
   const formRef = useRef();
-  const clinicRef = useRef();
   const firstNameRef = useRef();
   const middleNameRef = useRef();
   const lastNameRef = useRef();
@@ -97,7 +95,6 @@ const UserRegistration = () => {
   ];
 
   const [formData, setFormData] = useState({
-    clinic_id: undefined,
     first_name: undefined,
     middle_name: undefined,
     last_name: undefined,
@@ -358,20 +355,15 @@ const UserRegistration = () => {
                 <Divider />
                 <CardContent>
                   <Grid container spacing={2}>
-                    {window.user.role === "Admin" && (
+                    {window.user?.clinic?.name ? (
                       <Grid item xs={12}>
-                        <Alert severity="info" sx={{ mb: 2 }}>
-                          As an administrator, you can assign this employee to any branch.
+                        <Alert severity="info">
+                          This employee will be registered in{" "}
+                          <strong>{window.user.clinic.name}</strong> and will work in that
+                          clinic only.
                         </Alert>
-                        <SelectClinic
-                          ref={clinicRef}
-                          required
-                          onChange={(value) =>
-                            setFormData({ ...formData, clinic_id: value?.id })
-                          }
-                        />
                       </Grid>
-                    )}
+                    ) : null}
                     <Grid item xs={12} sm={6} md={4}>
                       <TextField
                         ref={firstNameRef}

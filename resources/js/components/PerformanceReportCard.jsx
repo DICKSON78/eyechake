@@ -15,6 +15,7 @@ import {
   Alert,
   CircularProgress,
   IconButton,
+  TextField,
   Tooltip,
   Grid
 } from '@mui/material';
@@ -23,43 +24,35 @@ import {
   Save as SaveIcon,
   Cancel as CancelIcon
 } from '@mui/icons-material';
-import { useFetch, usePatch, useToast } from '../hooks';
+import { useFetch, useToast } from '../hooks';
 import { numberFormat } from '../helpers';
 
 const PerformanceReportCard = ({ 
   department, 
-  user, 
-  editable = false,
-  refreshTrigger = null 
+  startDate,
+  endDate,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editedTargets, setEditedTargets] = useState({});
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const addToast = useToast();
-  const { patch } = usePatch();
+  const url = `api/performance-reports/${department.toLowerCase()}`;
 
   // Fetch department performance data
   const {
     data: performanceData,
     loading: performanceLoading,
     error: performanceError
-  } = useFetch(`/api/dashboard/performance/${department}`, {
-    dependencies: [refreshTrigger]
+  } = useFetch(url, {
+    ...(startDate && { start_date: startDate }),
+    ...(endDate && { end_date: endDate }),
   });
 
   useEffect(() => {
-    console.log('Performance Report Card - useEffect triggered');
-    console.log('Performance Report Card - performanceData:', performanceData);
-    
     if (performanceData) {
       // Extract the actual data from the nested structure
       const actualData = performanceData.data || performanceData;
-      console.log('Performance Report Card - actualData:', actualData);
-      console.log('Performance Report Card - actualData.summary:', actualData.summary);
-      console.log('Performance Report Card - actualData.recommendations:', actualData.recommendations);
-      console.log('Performance Report Card - actualData.updated_at:', actualData.updated_at);
-      
       setData(actualData);
       // Initialize editable targets
       const targets = {};
@@ -107,7 +100,7 @@ const PerformanceReportCard = ({
   const handleSave = async () => {
     setLoading(true);
     try {
-      await patch(`/api/dashboard/performance/${department}/targets`, {
+      await window.axios.patch(`${url}/targets`, {
         targets: editedTargets
       });
       
@@ -116,7 +109,8 @@ const PerformanceReportCard = ({
         ...prev,
         kpis: prev.kpis.map(kpi => ({
           ...kpi,
-          target: editedTargets[kpi.id]
+          target: Number(editedTargets[kpi.id]) || 0,
+          formatted_target: null
         }))
       }));
       
@@ -176,15 +170,15 @@ const PerformanceReportCard = ({
     <Card>
       <CardHeader
         title={`${department} Performance Report Card`}
-        subheader={`Last updated: ${new Date(data.updated_at).toLocaleString()}`}
+        subheader={data.period && `${data.period.start_date} – ${data.period.end_date}`}
         action={
-          editable && !isEditing ? (
+          data.can_edit && !isEditing ? (
             <Tooltip title="Edit Targets">
               <IconButton onClick={handleEdit} size="small">
                 <EditIcon />
               </IconButton>
             </Tooltip>
-          ) : editable && isEditing ? (
+          ) : isEditing ? (
             <Box>
               <Tooltip title="Save">
                 <IconButton onClick={handleSave} size="small" disabled={loading}>
@@ -219,20 +213,13 @@ const PerformanceReportCard = ({
                   </TableCell>
                   <TableCell align="right">
                     {isEditing ? (
-                      <Typography
-                        contentEditable
-                        suppressContentEditableWarning
-                        style={{
-                          border: '1px solid #ccc',
-                          padding: '4px 8px',
-                          borderRadius: '4px',
-                          minWidth: '80px',
-                          textAlign: 'right'
-                        }}
-                        onInput={(e) => handleTargetChange(kpi.id, e.target.textContent)}
-                      >
-                        {editedTargets[kpi.id]}
-                      </Typography>
+                      <TextField
+                        type="number"
+                        size="small"
+                        value={editedTargets[kpi.id] ?? ''}
+                        onChange={(e) => handleTargetChange(kpi.id, e.target.value)}
+                        inputProps={{ min: 0, 'aria-label': `Target: ${kpi.name}` }}
+                      />
                     ) : (
                       <Typography variant="body2">
                         {kpi.formatted_target || numberFormat(kpi.target)}

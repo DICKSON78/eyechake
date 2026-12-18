@@ -35,8 +35,8 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "../../../hooks";
 import { formatError, hasReportAccess } from "../../../helpers";
 import { downloadHTMLAsPDF } from "../../../helpers/pdfDownload";
+import { saveMonthlyReport } from "../../../helpers/employeeReports";
 
-const STORAGE_KEY_PREFIX = "sales_monthly_report_";
 
 const salesTargetsInitial = {
   averageGlassDailySales: { target: "1,500,000", result: "" },
@@ -122,7 +122,7 @@ const SalesMonthlyReport = () => {
   useEffect(() => {
     const user = window.user || {};
     const privileges = user.privileges || {};
-    const isAdmin = user.role === "Admin" || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
+    const isAdmin = ["Admin", "Director"].includes(user.role) || user.is_admin === true || user.is_admin === 1 || user.is_admin === "1";
     if (!isAdmin && !hasReportAccess(privileges, "sales_center", "sales_monthly_report")) {
       addToast({ message: "You do not have access to this report.", severity: "error" });
       navigate("/sales-center/dashboard");
@@ -207,9 +207,8 @@ const SalesMonthlyReport = () => {
     }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
-      const reportId = currentReportId || `${STORAGE_KEY_PREFIX}${Date.now()}`;
       const toSave = {
         ...formData,
         dateFilter,
@@ -217,8 +216,14 @@ const SalesMonthlyReport = () => {
         startDate: startDate?.toISOString(),
         endDate: endDate?.toISOString(),
       };
-      localStorage.setItem(reportId, JSON.stringify(toSave));
-      setCurrentReportId(reportId);
+      const id = await saveMonthlyReport({
+        id: currentReportId,
+        type: "sales_monthly_report",
+        form: toSave,
+        startDate,
+        endDate,
+      });
+      setCurrentReportId(id);
       loadSavedReports();
       addToast({ message: currentReportId ? "Report updated." : "Report saved.", severity: "success" });
     } catch (e) {

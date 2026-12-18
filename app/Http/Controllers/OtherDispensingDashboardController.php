@@ -36,9 +36,7 @@ class OtherDispensingDashboardController extends Controller
         ];
 
         // Get other dispensing statistics
-        $data['summary']['total_dispensed'] = PatientPaymentCache::whereHas('creator', function ($query) use ($user) {
-            $query->where('clinic_id', $user->clinic_id);
-        })
+        $data['summary']['total_dispensed'] = PatientPaymentCache::where('clinic_id', $user->clinic_id)
         ->whereHas('items', function ($query) {
             $query->whereHas('consultation_type', function ($q) {
                 $q->where('name', 'Others');
@@ -49,9 +47,7 @@ class OtherDispensingDashboardController extends Controller
         ->whereDate('created_at', '<=', $end_date)
         ->count();
 
-        $data['summary']['pending_requests'] = PatientPaymentCache::whereHas('creator', function ($query) use ($user) {
-            $query->where('clinic_id', $user->clinic_id);
-        })
+        $data['summary']['pending_requests'] = PatientPaymentCache::where('clinic_id', $user->clinic_id)
         ->whereHas('items', function ($query) {
             $query->whereHas('consultation_type', function ($q) {
                 $q->where('name', 'Others');
@@ -62,9 +58,7 @@ class OtherDispensingDashboardController extends Controller
         ->whereDate('created_at', '<=', $end_date)
         ->count();
 
-        $data['summary']['completed_today'] = PatientPaymentCache::whereHas('creator', function ($query) use ($user) {
-            $query->where('clinic_id', $user->clinic_id);
-        })
+        $data['summary']['completed_today'] = PatientPaymentCache::where('clinic_id', $user->clinic_id)
         ->whereHas('items', function ($query) {
             $query->whereHas('consultation_type', function ($q) {
                 $q->where('name', 'Others');
@@ -79,7 +73,7 @@ class OtherDispensingDashboardController extends Controller
         ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
         ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
         ->where('consultation_types.name', 'Others')
-        ->where('users.clinic_id', $user->clinic_id)
+        ->where('patient_payment_cache.clinic_id', $user->clinic_id)
         ->where('patient_payment_cache_items.status', 'Served')
         ->whereDate('patient_payment_cache.created_at', '>=', $start_date)
         ->whereDate('patient_payment_cache.created_at', '<=', $end_date)
@@ -92,7 +86,7 @@ class OtherDispensingDashboardController extends Controller
         ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
         ->join('items', 'patient_payment_cache_items.item_id', '=', 'items.id')
         ->where('consultation_types.name', 'Others')
-        ->where('users.clinic_id', $user->clinic_id)
+        ->where('patient_payment_cache.clinic_id', $user->clinic_id)
         ->where('patient_payment_cache_items.status', 'Served')
         ->whereDate('patient_payment_cache.created_at', '>=', $start_date)
         ->whereDate('patient_payment_cache.created_at', '<=', $end_date)
@@ -108,7 +102,7 @@ class OtherDispensingDashboardController extends Controller
         ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
         ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
         ->where('consultation_types.name', 'Others')
-        ->where('users.clinic_id', $user->clinic_id)
+        ->where('patient_payment_cache.clinic_id', $user->clinic_id)
         ->where('patient_payment_cache_items.status', 'Served')
         ->whereDate('patient_payment_cache.created_at', '>=', Carbon::now()->subDays(7))
         ->select(DB::raw('DATE(patient_payment_cache.created_at) as date'), DB::raw('count(*) as count'))

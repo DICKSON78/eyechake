@@ -171,82 +171,38 @@ chown -R www-data:www-data storage/
 chown -R www-data:www-data bootstrap/cache/
 ```
 
-### Docker Deployment guide
+### Production deployment (no Docker)
+
+The application runs as a standard Laravel app: PHP-FPM + MySQL + Nginx on the host.
 
 ```bash
-# Clean build (removes cache and old containers)
-docker compose down --remove-orphans
-docker compose build --no-cache
-docker compose up -d
+# On the server
+git pull origin master
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+cp .env.server .env       # then edit DB credentials and APP_URL
+php artisan migrate --force
+php artisan optimize
+php artisan queue:restart # if queue workers are managed by Supervisor
 
-# Quick rebuild with cache (faster, for minor changes)
-docker compose up -d --build
-
-# Build specific service without cache
-docker compose build --no-cache app
-docker compose up -d app
-
-# Build frontend without cache
-docker compose --profile build build --no-cache frontend
-docker compose --profile build up frontend
-
-# Full cleanup + fresh build (removes all unused Docker resources)
-docker compose down --remove-orphans
-docker system prune -af --volumes
-docker compose up -d --build
-
-# Remove only this project's containers and volumes
-docker compose down -v --remove-orphans
-docker compose up -d --build
+# Point Nginx at the public/ directory (see nginx.conf)
+sudo systemctl reload nginx
 ```
 
-**Recommended periodic cleanup commands:**
-
-```bash
-# Remove dangling images (saves disk space)
-docker image prune -f
-
-# Remove all stopped containers
-docker container prune -f
-
-# Remove unused volumes
-docker volume prune -f
-
-# Remove unused networks
-docker network prune -f
-
-# Complete cleanup (use with caution - removes all unused Docker resources)
-docker system prune -af --volumes
-
-# View Docker disk usage
-docker system df
-```
+The app and its MySQL database are both hosted on Namecheap (`DB_HOST=127.0.0.1`);
+Contabo is no longer used at runtime. See `DEPLOYMENT_INSTRUCTIONS.md` for shared/cPanel
+and `NAMECHEAP_SETUP.md` for VPS installs. The helper `./deploy.sh` automates updates on a
+VPS. Background workers (queue, scheduler) should be managed by Supervisor/cron as
+described there.
 
 ## Database Backup
 
-### Docker Environment
-
-**Backup database using .env credentials:**
+**Backup using credentials from `.env`:**
 
 ```bash
-# Load .env variables and backup database
-docker-compose exec -T mysql sh -c 'mysqldump -h${DB_HOST} -u${DB_USERNAME} -p${DB_PASSWORD} ${DB_DATABASE}' > sikaf.sql
-```
-
-**Or use a dedicated backup script:**
-
-```bash
-# Create backup with timestamp
-docker-compose exec -T mysql sh -c 'mysqldump -h${DB_HOST} -u${DB_USERNAME} -p${DB_PASSWORD} ${DB_DATABASE}' > backup_$(date +%Y%m%d_%H%M%S).sql
-```
-
-### Local Environment
-
-**Backup database using .env credentials:**
-
-```bash
-# Linux/Mac
-source .env && mysqldump -h${DB_HOST} -P${DB_PORT} -u${DB_USERNAME} -p${DB_PASSWORD} ${DB_DATABASE} > sikaf.sql
+# Linux/Mac - one-off command or the helper script
+source .env && mysqldump -h${DB_HOST} -P${DB_PORT} -u${DB_USERNAME} -p${DB_PASSWORD} ${DB_DATABASE} | gzip > backup_$(date +%Y-%m-%d).sql.gz
+./backup_sikaf.sh
 
 # Windows PowerShell
 Get-Content .env | ForEach-Object { if ($_ -match '^(DB_\w+)=(.+)$') { Set-Variable -Name $matches[1] -Value $matches[2] } }; mysqldump -h$DB_HOST -P$DB_PORT -u$DB_USERNAME -p$DB_PASSWORD $DB_DATABASE > sikaf.sql
@@ -255,12 +211,9 @@ Get-Content .env | ForEach-Object { if ($_ -match '^(DB_\w+)=(.+)$') { Set-Varia
 **Restore database from backup:**
 
 ```bash
-# Docker
-docker-compose exec -T mysql sh -c 'mysql -h${DB_HOST} -u${DB_USERNAME} -p${DB_PASSWORD} ${DB_DATABASE}' < sikaf.sql
+# Linux/Mac (decompress first if needed)
+gunzip -c backup_YYYY-MM-DD.sql.gz | mysql -h${DB_HOST} -P${DB_PORT} -u${DB_USERNAME} -p${DB_PASSWORD} ${DB_DATABASE}
 
-# Local (Linux/Mac)
+# From a plain .sql file
 source .env && mysql -h${DB_HOST} -P${DB_PORT} -u${DB_USERNAME} -p${DB_PASSWORD} ${DB_DATABASE} < sikaf.sql
-
-# Local (Windows PowerShell)
-Get-Content .env | ForEach-Object { if ($_ -match '^(DB_\w+)=(.+)$') { Set-Variable -Name $matches[1] -Value $matches[2] } }; mysql -h$DB_HOST -P$DB_PORT -u$DB_USERNAME -p$DB_PASSWORD $DB_DATABASE < sikaf.sql
 ```

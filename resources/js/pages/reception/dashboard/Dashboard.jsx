@@ -107,7 +107,6 @@ const Dashboard = () => {
       },
       statistics: {
         patients_by_gender: [],
-        vip_patients_by_status: [],
         waiting_patients_by_department: [],
         daily_registrations: [],
       },

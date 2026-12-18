@@ -36,9 +36,7 @@ class FinancialManagementReportsController extends Controller
 
         // Get patient payment cache items (debit/revenue)
         $debitData = \App\Models\PatientPaymentCacheItem::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -57,9 +55,7 @@ class FinancialManagementReportsController extends Controller
 
         // Get expense payments (credit/expenses)
         $creditData = \App\Models\ExpensePayment::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start_date)
             ->whereDate('created_at', '<=', $end_date)
@@ -170,10 +166,19 @@ class FinancialManagementReportsController extends Controller
             'end_date' => 'sometimes|date_format:Y-m-d'
         ]);
 
-        // Always run dashboard logic to include additional fields
+        // The balance sheet needs both dates; the dashboard opens on today.
+        $request->merge([
+            'start_date' => $request->start_date ?? Carbon::today()->format('Y-m-d'),
+            'end_date' => $request->end_date ?? Carbon::today()->format('Y-m-d'),
+        ]);
+
         $balanceSheetResponse = $this->getBalanceSheetReport($request);
         $balanceSheetData = $balanceSheetResponse->getData()->data;
         
+        $clinic_id = $request->user()->clinic_id;
+        $start_date = $request->start_date;
+        $end_date = $request->end_date;
+
         // Get additional financial data for dashboard
         $pendingBills = $this->getPendingBillsAmount($clinic_id, $start_date, $end_date);
         $runningCost = $this->getRunningCost($clinic_id, $start_date, $end_date);
@@ -210,9 +215,7 @@ class FinancialManagementReportsController extends Controller
     private function getPendingBillsAmount($clinic_id = null, $start_date = null, $end_date = null)
     {
         return \App\Models\PatientItemBill::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('status', 'Pending')
             ->when($start_date, function ($query) use ($start_date) {
@@ -233,9 +236,7 @@ class FinancialManagementReportsController extends Controller
         $end = $end_date ?? Carbon::today()->format('Y-m-d');
         
         return \App\Models\ExpensePayment::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start)
             ->whereDate('created_at', '<=', $end)
@@ -251,9 +252,7 @@ class FinancialManagementReportsController extends Controller
         $end = $end_date ?? Carbon::today()->format('Y-m-d');
 
         return \App\Models\ExpensePayment::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereHas('expense', function ($query) {
                 $query->whereHas('category', function ($categoryQuery) {
@@ -274,9 +273,7 @@ class FinancialManagementReportsController extends Controller
         $end = $end_date ?? Carbon::today()->format('Y-m-d');
 
         return \App\Models\ExpensePayment::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start)
             ->whereDate('created_at', '<=', $end)
@@ -292,9 +289,7 @@ class FinancialManagementReportsController extends Controller
         $end = $end_date ?? Carbon::today()->format('Y-m-d');
 
         return \App\Models\ExpensePayment::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('expense_payments.clinic_id', $clinic_id);
             })
             ->whereDate('expense_payments.created_at', '>=', $start)
             ->whereDate('expense_payments.created_at', '<=', $end)
@@ -326,9 +321,7 @@ class FinancialManagementReportsController extends Controller
         for ($i = 6; $i >= 0; $i--) {
             $date = Carbon::today()->subDays($i);
             $total = \App\Models\ExpensePayment::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', $date->format('Y-m-d'))
             ->sum('amount') ?: 0;
@@ -359,9 +352,7 @@ class FinancialManagementReportsController extends Controller
         $end = $end_date ?? Carbon::today()->format('Y-m-d');
 
         return \App\Models\PatientPaymentCacheItem::when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->whereDate('created_at', '>=', $start)
             ->whereDate('created_at', '<=', $end)

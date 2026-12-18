@@ -11,6 +11,7 @@ use App\Http\Controllers\AppointmentsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CataractSurgeryRecordsController;
 use App\Http\Controllers\ClinicsController;
+use App\Http\Controllers\ClinicsOverviewController;
 use App\Http\Controllers\ConsultationDiagnosesController;
 use App\Http\Controllers\ConsultationsController;
 use App\Http\Controllers\ConsultationTypesController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentsController;
 use App\Http\Controllers\DiseasesController;
 use App\Http\Controllers\OccupationsController;
+use App\Http\Controllers\EmployeeManagementDashboardController;
 use App\Http\Controllers\PatientsToReturnController;
 use App\Http\Controllers\EmployeeSalesPerformanceController;
 use App\Http\Controllers\LensStockController;
@@ -31,6 +33,7 @@ use App\Http\Controllers\ItemTypesController;
 use App\Http\Controllers\JobTitlesController;
 use App\Http\Controllers\LensTypesController;
 use App\Http\Controllers\Marketing\BulkSmsController;
+use App\Http\Controllers\Marketing\SmsTestController;
 use App\Http\Controllers\Marketing\CampaignPerformanceController;
 use App\Http\Controllers\Marketing\ClientCallingStatusController;
 use App\Http\Controllers\Marketing\LeadGenerationController;
@@ -117,6 +120,7 @@ Route::group(['prefix' => 'auth'], function ($router) {
 // Public routes - accessible without authentication
 Route::get('/units-of-measure', [UnitsOfMeasureController::class, 'index']);
 Route::post('/appointments', [AppointmentsController::class, 'store']);
+Route::get('/public/clinics', [ClinicsController::class, 'publicIndex']);
 Route::post('/office-calendar/subscribers', [OfficeCalendarSubscribersController::class, 'store']);
 Route::post('/office-calendar/contact-submissions', [OfficeCalendarContactSubmissionsController::class, 'store']);
 
@@ -167,16 +171,6 @@ Route::group(['middleware' => ['auth:api', 'privilege:reception']], function ($r
         $router->post('/', 'store');
         $router->put('/{id}', 'update');
         $router->delete('/{id}', 'destroy');
-    });
-    
-    $router->controller(PatientsToReturnController::class)->prefix('patients-to-return')->group(function ($router) {
-        $router->get('/', 'index');
-        $router->post('/{id}/return', 'markAsReturned');
-    });
-    
-    $router->controller(MessagesController::class)->prefix('messages')->group(function ($router) {
-        $router->get('/', 'index');
-        $router->post('/', 'store');
     });
 });
 
@@ -263,16 +257,23 @@ Route::group(['middleware' => ['auth:api', 'privilege:marketing']], function ($r
     
     $router->controller(PrestigeClientsController::class)->prefix('marketing')->group(function ($router) {
         $router->get('/prestige-clients', 'index');
-        $router->get('/prestige-clients/{id}', 'show');
     });
 });
 
 // Employee management routes - require employee_management privilege
 Route::group(['middleware' => ['auth:api', 'privilege:employee_management']], function ($router) {
-    $router->apiResource('/users', UsersController::class);
+    // The list itself is open to every employee (see below) so they can pick a colleague.
+    $router->get('/employee-management/dashboard', EmployeeManagementDashboardController::class);
+    $router->apiResource('/users', UsersController::class)->except(['index', 'destroy']);
     $router->apiResource('/job-titles', JobTitlesController::class);
     $router->apiResource('/departments', DepartmentsController::class);
-    $router->apiResource('/clinics', ClinicsController::class);
+});
+
+// Clinics - Director and Admin only
+Route::group(['middleware' => ['auth:api', 'clinics.manage']], function ($router) {
+    $router->apiResource('/clinics', ClinicsController::class)->except(['destroy']);
+    $router->get('/director/clinics-overview', ClinicsOverviewController::class);
+    $router->get('/director/branch-performance', \App\Http\Controllers\BranchPerformanceController::class);
 });
 
 // Settings routes - require settings privilege (Admin and Director only)
@@ -296,6 +297,8 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
         $router->post('/change-password', 'changePassword');
         $router->get('/user', 'getAuthUser');
     });
+
+    $router->get('/users', [UsersController::class, 'index']);
 
     // Main Dashboard Route - moved inside auth group
     $router->get('/dashboard', [DashboardController::class, '__invoke']);
@@ -345,20 +348,23 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     $router->apiResource('/appointments', AppointmentsController::class)->except(['store']);
     $router->apiResource('/payment-modes', PaymentModesController::class);
     $router->apiResource('/payment-channels', PaymentChannelsController::class);
-    // Units of measure - only CRUD operations (index is public)
-    $router->post('/units-of-measure', [UnitsOfMeasureController::class, 'store']);
-    $router->get('/units-of-measure/{id}', [UnitsOfMeasureController::class, 'show']);
-    $router->put('/units-of-measure/{id}', [UnitsOfMeasureController::class, 'update']);
-    $router->delete('/units-of-measure/{id}', [UnitsOfMeasureController::class, 'destroy']);
-    $router->apiResource('/lens-types', LensTypesController::class);
-    $router->apiResource('/item-types', ItemTypesController::class);
-    $router->apiResource('/consultation-types', ConsultationTypesController::class);
+    // Standard lists that every clinic uses. A change reaches all clinics, so it is the Director's to make.
+    $standardLists = [
+        'units-of-measure' => UnitsOfMeasureController::class,
+        'lens-types' => LensTypesController::class,
+        'item-types' => ItemTypesController::class,
+        'consultation-types' => ConsultationTypesController::class,
+        'regions' => RegionsController::class,
+        'districts' => DistrictsController::class,
+        'wards' => WardsController::class,
+        'diseases' => DiseasesController::class,
+    ];
+    foreach ($standardLists as $uri => $controller) {
+        $router->apiResource($uri, $controller)->only($uri === 'units-of-measure' ? ['show'] : ['index', 'show']);
+        $router->apiResource($uri, $controller)->only(['store', 'update', 'destroy'])->middleware('clinics.manage');
+    }
     $router->apiResource('/items', ItemsController::class);
     $router->apiResource('/item-prices', ItemPricesController::class);
-    $router->apiResource('/regions', RegionsController::class);
-    $router->apiResource('/districts', DistrictsController::class);
-    $router->apiResource('/wards', WardsController::class);
-    $router->apiResource('/diseases', DiseasesController::class);
     $router->apiResource('/occupations', OccupationsController::class);
     
     // Office Calendar
@@ -383,9 +389,6 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     Route::group(['middleware' => ['auth:api', 'privilege:financial_management']], function ($router) {
         $router->controller(FinancialManagementReportsController::class)->prefix('financial-management')->group(function ($router) {
             $router->get('/dashboard', '__invoke');
-            $router->get('/reports', 'index');
-            $router->get('/reports/revenue-collection', 'getRevenueCollectionReport');
-            $router->get('/reports/expenses', 'getExpenseReport');
         });
     });
     
@@ -398,7 +401,7 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
         $router->get('/', [EmployeeReportsController::class, 'index']);
         $router->post('/', [EmployeeReportsController::class, 'store']);
         $router->get('/{id}', [EmployeeReportsController::class, 'show']);
-        $router->put('/{id}', [EmployeeReportsController::class, 'update']);
+        $router->match(['put', 'patch'], '/{id}', [EmployeeReportsController::class, 'update']);
         $router->delete('/{id}', [EmployeeReportsController::class, 'destroy']);
     });
     
@@ -423,12 +426,13 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     $router->get('/employee-sales-performance', [EmployeeSalesPerformanceController::class, 'getAllEmployeesSalesPerformance']);
     $router->get('/employee-sales-performance/{employeeId}', [EmployeeSalesPerformanceController::class, 'getEmployeeSalesPerformance']);
     $router->get('/lens-stock', [LensStockController::class, 'index']);
-    $router->get('/lens-stock', [LensStockController::class, 'index']);
 
-    $router->get('/patients/test', [PatientsController::class, 'test']);
     $router->apiResource('/patients', PatientsController::class);
     $router->apiResource('/patient-check-ins', PatientCheckInsController::class);
     $router->apiResource('/patient-attachments', PatientAttachmentsController::class);
+
+    // Patient referrals route
+    $router->get('/patients/{patient_id}/referrals', [ReferralsController::class, 'getPatientReferrals']);
 
     $router->apiResource('/patient-payment-cache', PatientPaymentCacheController::class);
     $router->apiResource('/patient-payment-cache-items', PatientPaymentCacheItemsController::class);
@@ -506,6 +510,12 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
         // Bulk SMS
         $router->apiResource('/bulk-sms', BulkSmsController::class);
         $router->post('/bulk-sms/{id}/send', [BulkSmsController::class, 'send']);
+        $router->get('/bulk-sms/balance', [BulkSmsController::class, 'getBalance']);
+        
+        // SMS Testing
+        $router->post('/sms-test/single', [SmsTestController::class, 'testSingleSms']);
+        $router->post('/sms-test/multiple', [SmsTestController::class, 'testMultipleSms']);
+        $router->post('/sms-test/format', [SmsTestController::class, 'testPhoneFormat']);
         
         // WhatsApp Export
         $router->get('/whatsapp-export', [WhatsAppExportController::class, 'export']);
@@ -607,10 +617,7 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     $router->prefix('marketing')->group(function ($router) {
         $router->controller(\App\Http\Controllers\Marketing\ClientCallingStatusController::class)->group(function ($router) {
             $router->get('/client-calling-status', 'index');
-            $router->post('/client-calling-status', 'store');
             $router->match(['put', 'patch'], '/client-calling-status/{patientId}', 'update');
-            $router->delete('/client-calling-status/{id}', 'destroy');
-            $router->get('/client-calling-stats', 'getCallingStats');
         });
     });
 
@@ -638,9 +645,11 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     });
 });
 
-// CRM Reports - Public endpoints for testing
-Route::get('/crm-reports/marketing-contact-analytics', [CRMReportsController::class, 'marketingContactAnalytics']);
-Route::get('/crm-reports/lead-conversion-report', [CRMReportsController::class, 'leadConversionReport']);
+// CRM Reports
+Route::group(['middleware' => 'auth:api'], function ($router) {
+    $router->get('/crm-reports/marketing-contact-analytics', [CRMReportsController::class, 'marketingContactAnalytics']);
+    $router->get('/crm-reports/lead-conversion-report', [CRMReportsController::class, 'leadConversionReport']);
+});
 
 // Department Performance Report Cards
 Route::group(['middleware' => 'auth:api'], function ($router) {
@@ -653,30 +662,4 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
         $router->get('/{department}/audit-logs', [\App\Http\Controllers\DepartmentPerformanceController::class, 'getAuditLogs']);
         $router->post('/initialize', [\App\Http\Controllers\DepartmentPerformanceController::class, 'initialize']);
     });
-});
-
-// Test endpoint for debugging medicines
-Route::get('/test-medicines', function () {
-    $medicines = \Illuminate\Support\Facades\DB::table('items as i')
-        ->where('i.category', 'Medicine')
-        ->distinct()
-        ->pluck('i.name')
-        ->toArray();
-    
-    return response()->json([
-        'medicines_count' => count($medicines),
-        'medicines_list' => array_slice($medicines, 0, 10)
-    ]);
-});
-
-Route::get('/restore', function (\Illuminate\Http\Request $request) {
-    $items = \Illuminate\Support\Facades\DB::select('select message, phone, patient_id from messages group by patient_id');
-
-    foreach ($items as &$item) {
-        $pattern = '/Habari\s+(.+?)\./';
-        if (preg_match($pattern, $item->message, $matches)) {
-            $first_name = trim($matches[1]);
-            \App\Models\Patient::where('id', $item->patient_id)->where('first_name', '')->update(['first_name' => $first_name, 'phone' => $item->phone]);
-        }
-    }
 });

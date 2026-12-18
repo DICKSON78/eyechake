@@ -237,6 +237,9 @@ class DepartmentPerformanceController extends Controller
      */
     private function generateReport($department, $reportDate, $clinicId, $userId)
     {
+        // The pages send lower-case names.
+        $department = ['optometry' => 'Optometry', 'sales' => 'Sales', 'crm' => 'CRM'][strtolower($department)] ?? $department;
+
         // Generate KPI data based on department
         switch ($department) {
             case 'Optometry':
@@ -262,7 +265,7 @@ class DepartmentPerformanceController extends Controller
         }
 
         // Generate summary and recommendations (basic implementation)
-        $summary = $this->generateSummary($department, $kpiData);
+        $summary = $this->generateSummary($department, $kpiData, $reportDate, $clinicId);
         $recommendations = $this->generateRecommendations($department, $kpiData);
 
         // Create or update report
@@ -291,12 +294,12 @@ class DepartmentPerformanceController extends Controller
     /**
      * Generate performance summary with comparison to previous period
      */
-    private function generateSummary($department, $kpiData)
+    private function generateSummary($department, $kpiData, $reportDate, $clinicId)
     {
-        $reportDate = Carbon::today();
-        $previousDate = (clone $reportDate)->subDay();
+        $previousDate = Carbon::parse($reportDate)->subDay();
         
         $previousReport = DepartmentPerformanceReport::where('department', $department)
+            ->where('clinic_id', $clinicId)
             ->where('report_date', $previousDate->format('Y-m-d'))
             ->first();
 
@@ -354,8 +357,14 @@ class DepartmentPerformanceController extends Controller
         $recommendations = [];
         
         // Simple, data-based recommendations only
+        $targetsSet = false;
+
         foreach ($kpiData as $kpi) {
-            if ($kpi['target']['value'] > 0 && $kpi['value'] < $kpi['target']['value']) {
+            $value = is_array($kpi['value']) ? ($kpi['value']['called'] ?? 0) : $kpi['value'];
+            $target = $kpi['target']['value'] ?? 0;
+            $targetsSet = $targetsSet || $target > 0;
+
+            if ($target > 0 && $value < $target) {
                 switch ($kpi['name']) {
                     case 'Marketing Glass Leads':
                         $recommendations[] = "Increase marketing efforts to meet glass leads target.";
@@ -363,15 +372,19 @@ class DepartmentPerformanceController extends Controller
                     case 'Patient Contact Status':
                         $recommendations[] = "Focus on improving patient contact rates.";
                         break;
+                    default:
+                        $recommendations[] = "{$kpi['name']} is below target.";
                 }
             }
         }
         
         if (empty($recommendations)) {
-            $recommendations[] = "Current performance is optimal. Continue monitoring existing protocols and focus on maintaining high service standards.";
+            $recommendations[] = $targetsSet
+                ? "All targets that are set have been met."
+                : "No targets are set. Set targets to compare the results against.";
         }
 
-        return array_unique($recommendations);
+        return array_values(array_unique($recommendations));
     }
 
     /**
@@ -401,7 +414,7 @@ class DepartmentPerformanceController extends Controller
             DepartmentKpiTarget::setDefaultTargets($user->clinic_id);
             
             // Grant access to admin users
-            if ($user->is_admin) {
+            if ($user->canManageClinics()) {
                 $departments = ['Optometry', 'Sales', 'CRM'];
                 foreach ($departments as $department) {
                     DepartmentPerformanceAccess::grantAccess($user->id, $department, 'Edit', $user->clinic_id);

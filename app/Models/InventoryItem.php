@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class InventoryItem extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
     protected $fillable = [
         'clinic_id', 'name', 'code', 'description', 'item_type_id', 'unit_of_measure_id',
@@ -24,11 +25,6 @@ class InventoryItem extends Model
         'selling_price' => 'double',
         'minimum_stock' => 'double',
     ];
-
-    public function clinic()
-    {
-        return $this->belongsTo(Clinic::class, 'clinic_id');
-    }
 
     public function item_type()
     {

@@ -19,7 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        //
+        $this->app->scoped(\App\Support\ClinicContext::class);
+        $this->app->extend('validation.presence', fn ($verifier, $app) => new \App\Support\ClinicPresenceVerifier($app['db']));
     }
 
     /**

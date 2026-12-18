@@ -35,9 +35,7 @@ class ProcedureRoomDashboardController extends Controller
         ];
 
         // Get procedure statistics
-        $data['summary']['total_procedures'] = PatientPaymentCache::whereHas('creator', function ($query) use ($user) {
-            $query->where('clinic_id', $user->clinic_id);
-        })
+        $data['summary']['total_procedures'] = PatientPaymentCache::where('clinic_id', $user->clinic_id)
         ->whereHas('items', function ($query) {
             $query->whereHas('consultation_type', function ($q) {
                 $q->where('name', 'Procedure');
@@ -48,9 +46,7 @@ class ProcedureRoomDashboardController extends Controller
         ->whereDate('created_at', '<=', $end_date)
         ->count();
 
-        $data['summary']['scheduled_today'] = PatientPaymentCache::whereHas('creator', function ($query) use ($user) {
-            $query->where('clinic_id', $user->clinic_id);
-        })
+        $data['summary']['scheduled_today'] = PatientPaymentCache::where('clinic_id', $user->clinic_id)
         ->whereHas('items', function ($query) {
             $query->whereHas('consultation_type', function ($q) {
                 $q->where('name', 'Procedure');
@@ -60,9 +56,7 @@ class ProcedureRoomDashboardController extends Controller
         ->whereDate('created_at', Carbon::today())
         ->count();
 
-        $data['summary']['completed_today'] = PatientPaymentCache::whereHas('creator', function ($query) use ($user) {
-            $query->where('clinic_id', $user->clinic_id);
-        })
+        $data['summary']['completed_today'] = PatientPaymentCache::where('clinic_id', $user->clinic_id)
         ->whereHas('items', function ($query) {
             $query->whereHas('consultation_type', function ($q) {
                 $q->where('name', 'Procedure');
@@ -72,9 +66,7 @@ class ProcedureRoomDashboardController extends Controller
         ->whereDate('created_at', Carbon::today())
         ->count();
 
-        $data['summary']['pending_procedures'] = PatientPaymentCache::whereHas('creator', function ($query) use ($user) {
-            $query->where('clinic_id', $user->clinic_id);
-        })
+        $data['summary']['pending_procedures'] = PatientPaymentCache::where('clinic_id', $user->clinic_id)
         ->whereHas('items', function ($query) {
             $query->whereHas('consultation_type', function ($q) {
                 $q->where('name', 'Procedure');
@@ -92,7 +84,7 @@ class ProcedureRoomDashboardController extends Controller
         ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
         ->join('items', 'patient_payment_cache_items.item_id', '=', 'items.id')
         ->where('consultation_types.name', 'Procedure')
-        ->where('users.clinic_id', $user->clinic_id)
+        ->where('patient_payment_cache.clinic_id', $user->clinic_id)
         ->where('patient_payment_cache_items.status', 'Served')
         ->whereDate('patient_payment_cache.created_at', '>=', $start_date)
         ->whereDate('patient_payment_cache.created_at', '<=', $end_date)
@@ -108,7 +100,7 @@ class ProcedureRoomDashboardController extends Controller
         ->join('consultation_types', 'patient_payment_cache_items.consultation_type_id', '=', 'consultation_types.id')
         ->join('users', 'patient_payment_cache.created_by', '=', 'users.id')
         ->where('consultation_types.name', 'Procedure')
-        ->where('users.clinic_id', $user->clinic_id)
+        ->where('patient_payment_cache.clinic_id', $user->clinic_id)
         ->where('patient_payment_cache_items.status', 'Served')
         ->whereDate('patient_payment_cache.created_at', '>=', Carbon::now()->subDays(7))
         ->select(DB::raw('DATE(patient_payment_cache.created_at) as date'), DB::raw('count(*) as count'))

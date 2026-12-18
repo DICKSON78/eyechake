@@ -109,7 +109,7 @@ const SalesPerformanceReportCard = ({ user, editable = false, refreshTrigger = n
     };
   }, [performanceData, targetsData]);
 
-  // Transform for KPIReportCardTable - results shown as achievement %
+  // Transform for KPIReportCardTable - results shown as achievement % for all KPIs
   const transformToKPIs = (data) => {
     if (!data?.kpis) return [];
     return data.kpis.map(kpi => {
@@ -119,11 +119,14 @@ const SalesPerformanceReportCard = ({ user, editable = false, refreshTrigger = n
       else if (pct >= 50) status = 'warning';
       else if (pct > 0) status = 'error';
 
+      // Always show percentage for results
+      const resultText = `${pct}%`;
+
       return {
         description: kpi.name,
         id: kpi.id,
         target: kpi.formatted_target || String(kpi.target),
-        results: `${pct}%`,  // achievement percentage
+        results: resultText,  // Always show percentage
         status,
         _r: kpi.achievement_rate || 0,
         _t: 100,

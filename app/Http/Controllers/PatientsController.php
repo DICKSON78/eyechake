@@ -90,6 +90,13 @@ class PatientsController extends Controller
                 $query->where('info_source_id', $request->info_source_id);
             }
             
+            // Support for info_source_name filter
+            if ($request->filled('info_source_name')) {
+                $query->whereHas('information_source', function ($q) use ($request) {
+                    $q->where('name', 'like', '%' . $request->info_source_name . '%');
+                });
+            }
+            
             // Boolean filters (stored as boolean in database)
             if ($request->has('is_vip') && $request->is_vip !== null) {
                 $query->where('is_vip', filter_var($request->is_vip, FILTER_VALIDATE_BOOLEAN));
@@ -202,9 +209,7 @@ class PatientsController extends Controller
 
             // Align with notifications: always scope by the current user's clinic
             if ($user) {
-                $data->whereHas('creator', function ($query) use ($user) {
-                    $query->where('clinic_id', $user->clinic_id);
-                });
+                $data->where('clinic_id', $user->clinic_id);
             }
 
             $data->orderBy('created_at', 'desc');
@@ -220,14 +225,6 @@ class PatientsController extends Controller
                 'page' => (int) ($request->page ?? 1),
             ], Response::HTTP_OK, 'VIP Patients retrieved successfully.');
         }
-    }
-
-    /**
-     * Test endpoint to check if API is working
-     */
-    public function test()
-    {
-        return $this->sendResponse(['status' => 'API is working'], 200, 'Test successful');
     }
 
     /**
@@ -512,6 +509,9 @@ class PatientsController extends Controller
         try {
             $data = Patient::with(['payment_mode', 'information_source', 'creator', 'region', 'district', 'ward'])->findOrFail($id);
             return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            // Includes patients of another clinic.
+            return $this->sendError('Patient not found.', Response::HTTP_NOT_FOUND);
         } catch (\Throwable $e) {
             \Log::error('PatientsController@show failed', [
                 'patient_id' => $id,

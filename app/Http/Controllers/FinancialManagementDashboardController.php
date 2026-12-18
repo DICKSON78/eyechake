@@ -61,9 +61,7 @@ class FinancialManagementDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $revenueQuery->whereIn('patient_item_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $revenueQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             // Use net amount (amount - discount) to match Daily Cash Collection subtotal
@@ -82,9 +80,7 @@ class FinancialManagementDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $billRevenueQuery->whereIn('patient_item_bill_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $billRevenueQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $billPaymentsRevenue = (float) $billRevenueQuery->sum('patient_item_bill_payments.amount');
@@ -103,9 +99,7 @@ class FinancialManagementDashboardController extends Controller
                 ->where('amount', '>', 0);
             
             if ($clinic_id) {
-                $expensesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $expensesQuery->where('clinic_id', $clinic_id);
             }
             
             $data['summary']['total_expenses'] = $expensesQuery->sum('amount') ?? 0;
@@ -130,9 +124,7 @@ class FinancialManagementDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $dailyItemQuery->whereIn('patient_item_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $dailyItemQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             // Use net amount (amount - discount) to match Daily Cash Collection subtotal
@@ -151,9 +143,7 @@ class FinancialManagementDashboardController extends Controller
                 });
             
             if ($clinic_id) {
-                $dailyBillQuery->whereIn('patient_item_bill_payments.created_by', function($q) use ($clinic_id) {
-                    $q->select('id')->from('users')->where('clinic_id', $clinic_id);
-                });
+                $dailyBillQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $billPaymentsCollections = (float) $dailyBillQuery->sum('patient_item_bill_payments.amount');
@@ -166,9 +156,7 @@ class FinancialManagementDashboardController extends Controller
         // Pending bills: total amount of bills with status 'Pending' created in date range
         $data['summary']['pending_bills'] = PatientItemBill::query()
             ->when($clinic_id, function ($query) use ($clinic_id) {
-                $query->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $query->where('clinic_id', $clinic_id);
             })
             ->where('status', 'Pending')
             ->whereDate('created_at', '>=', $start_date)
@@ -183,9 +171,7 @@ class FinancialManagementDashboardController extends Controller
                 ->where('created_at', '<=', $end_date . ' 23:59:59');
             
             if ($clinic_id) {
-                $expensePaymentsCountQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $expensePaymentsCountQuery->where('clinic_id', $clinic_id);
             }
             
             $data['summary']['expense_payments_count'] = $expensePaymentsCountQuery->count();
@@ -233,9 +219,9 @@ class FinancialManagementDashboardController extends Controller
 
             if ($clinic_id) {
                 $baseRunningQuery->join('users as u', 'expp.created_by', '=', 'u.id')
-                    ->where('u.clinic_id', $clinic_id);
+                    ->where('expp.clinic_id', $clinic_id);
                 $baseImprovementQuery->join('users as u', 'expp.created_by', '=', 'u.id')
-                    ->where('u.clinic_id', $clinic_id);
+                    ->where('expp.clinic_id', $clinic_id);
             }
 
             $runningCostQuery = (clone $baseRunningQuery)->where(function($q) use ($runningCostCategories) {
@@ -273,7 +259,7 @@ class FinancialManagementDashboardController extends Controller
                     INNER JOIN expenses as exp ON expp.expense_id = exp.id 
                     INNER JOIN expense_categories as cat ON exp.category_id = cat.id 
                     INNER JOIN users as u ON expp.created_by = u.id 
-                    WHERE u.clinic_id = ? 
+                    WHERE expp.clinic_id = ? 
                         AND DATE(expp.created_at) >= ? 
                         AND DATE(expp.created_at) <= ?
                     GROUP BY exp.category_id, cat.name
@@ -317,7 +303,7 @@ class FinancialManagementDashboardController extends Controller
                 ->where('patient_item_payments.amount', '>', 0);
             
             if ($clinic_id) {
-                $paymentQuery->where('users.clinic_id', $clinic_id);
+                $paymentQuery->where('patient_item_payments.clinic_id', $clinic_id);
             }
             
             $data['statistics']['payment_trends'] = $paymentQuery
@@ -342,7 +328,7 @@ class FinancialManagementDashboardController extends Controller
                 ->where('expense_payments.amount', '>', 0);
             
             if ($clinic_id) {
-                $expenseQuery->where('users.clinic_id', $clinic_id);
+                $expenseQuery->where('expense_payments.clinic_id', $clinic_id);
             }
             
             $data['statistics']['expense_trends'] = $expenseQuery
@@ -368,7 +354,7 @@ class FinancialManagementDashboardController extends Controller
                          FROM patient_item_payments as pmt 
                          INNER JOIN payment_channels as pc ON pmt.channel_id = pc.id 
                          INNER JOIN users as u ON pmt.created_by = u.id 
-                         WHERE u.clinic_id = ? 
+                         WHERE pmt.clinic_id = ? 
                              AND DATE(pmt.created_at) >= ? 
                              AND DATE(pmt.created_at) <= ?
                          GROUP BY pmt.channel_id, pc.name)
@@ -377,7 +363,7 @@ class FinancialManagementDashboardController extends Controller
                          FROM patient_item_bill_payments as pmt 
                          INNER JOIN payment_channels as pc ON pmt.channel_id = pc.id 
                          INNER JOIN users as u ON pmt.created_by = u.id 
-                         WHERE u.clinic_id = ? 
+                         WHERE pmt.clinic_id = ? 
                              AND DATE(pmt.created_at) >= ? 
                              AND DATE(pmt.created_at) <= ?
                          GROUP BY pmt.channel_id, pc.name)
@@ -429,7 +415,7 @@ class FinancialManagementDashboardController extends Controller
                     INNER JOIN patient_payment_cache_items as ppci ON ppci.item_id = it.id 
                     INNER JOIN consultations as ct ON ct.payment_cache_item_id = ppci.id 
                     INNER JOIN users as u ON ct.created_by = u.id 
-                    WHERE u.clinic_id = ? 
+                    WHERE ct.clinic_id = ? 
                         AND ppci.status = ? 
                         AND DATE(ppci.served_at) >= ? 
                         AND DATE(ppci.served_at) <= ?
@@ -472,9 +458,7 @@ class FinancialManagementDashboardController extends Controller
             // Total patients registered
             $totalPatientsQuery = Patient::query();
             if ($clinic_id) {
-                $totalPatientsQuery->whereHas('check_ins.creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $totalPatientsQuery->where('clinic_id', $clinic_id);
             }
             $totalPatients = $totalPatientsQuery->count();
             
@@ -485,9 +469,7 @@ class FinancialManagementDashboardController extends Controller
                 ->where('created_at', '<=', $end_date . ' 23:59:59');
             
             if ($clinic_id) {
-                $newPatientsQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                    $query->where('clinic_id', $clinic_id);
-                });
+                $newPatientsQuery->where('clinic_id', $clinic_id);
             }
             
             $patientsWithCheckIns = $newPatientsQuery->pluck('patient_id')->unique();
@@ -500,9 +482,7 @@ class FinancialManagementDashboardController extends Controller
                     ->where('created_at', '<', $start_date . ' 00:00:00');
                 
                 if ($clinic_id) {
-                    $previousCheckIns->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    $previousCheckIns->where('clinic_id', $clinic_id);
                 }
                 
                 if ($previousCheckIns->count() > 0) {
@@ -570,9 +550,7 @@ class FinancialManagementDashboardController extends Controller
                     ->whereNotNull('created_at')
                     ->where('created_at', '>=', $start_date . ' 00:00:00')
                     ->where('created_at', '<=', $end_date . ' 23:59:59')
-                    ->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    ->where('clinic_id', $clinic_id);
                 
                 $data['summary']['consultation'] = $consultationQuery->sum(DB::raw('unit_price * quantity')) ?? 0;
                 
@@ -584,9 +562,7 @@ class FinancialManagementDashboardController extends Controller
                     ->whereNotNull('created_at')
                     ->where('created_at', '>=', $start_date . ' 00:00:00')
                     ->where('created_at', '<=', $end_date . ' 23:59:59')
-                    ->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    ->where('clinic_id', $clinic_id);
                 
                 $data['summary']['pharmacy'] = $pharmacyQuery->sum(DB::raw('unit_price * quantity')) ?? 0;
                 
@@ -598,9 +574,7 @@ class FinancialManagementDashboardController extends Controller
                     ->whereNotNull('created_at')
                     ->where('created_at', '>=', $start_date . ' 00:00:00')
                     ->where('created_at', '<=', $end_date . ' 23:59:59')
-                    ->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    ->where('clinic_id', $clinic_id);
                 
                 $data['summary']['glass'] = $glassQuery->sum(DB::raw('unit_price * quantity')) ?? 0;
                 
@@ -613,9 +587,7 @@ class FinancialManagementDashboardController extends Controller
                     ->whereNotNull('created_at')
                     ->where('created_at', '>=', $start_date . ' 00:00:00')
                     ->where('created_at', '<=', $end_date . ' 23:59:59')
-                    ->whereHas('creator', function ($query) use ($clinic_id) {
-                        $query->where('clinic_id', $clinic_id);
-                    });
+                    ->where('clinic_id', $clinic_id);
                 
                 $data['summary']['others'] = $othersQuery->sum(DB::raw('unit_price * quantity')) ?? 0;
             } else {
@@ -706,9 +678,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $salesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $salesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $sales = $salesQuery->sum(DB::raw('COALESCE(amount, 0) - COALESCE(discount, 0)')) ?? 0;
@@ -719,9 +689,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $billSalesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $billSalesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $billSales = $billSalesQuery->sum('amount') ?? 0;
@@ -733,9 +701,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $expensesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $expensesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $expenses = $expensesQuery->sum('amount') ?? 0;
@@ -760,9 +726,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $salesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $salesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $sales = $salesQuery->sum(DB::raw('COALESCE(amount, 0) - COALESCE(discount, 0)')) ?? 0;
@@ -774,9 +738,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $billSalesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $billSalesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $billSales = $billSalesQuery->sum('amount') ?? 0;
@@ -789,9 +751,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $expensesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $expensesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $expenses = $expensesQuery->sum('amount') ?? 0;
@@ -818,9 +778,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $salesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $salesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $sales = $salesQuery->sum(DB::raw('COALESCE(amount, 0) - COALESCE(discount, 0)')) ?? 0;
@@ -832,9 +790,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $billSalesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $billSalesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $billSales = $billSalesQuery->sum('amount') ?? 0;
@@ -847,9 +803,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('amount', '>', 0);
                     
                     if ($clinic_id) {
-                        $expensesQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $expensesQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $expenses = $expensesQuery->sum('amount') ?? 0;
@@ -892,9 +846,7 @@ class FinancialManagementDashboardController extends Controller
                         ->whereDate('created_at', $dateStr);
                     
                     if ($clinic_id) {
-                        $maleQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $maleQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $male = $maleQuery->count();
@@ -904,9 +856,7 @@ class FinancialManagementDashboardController extends Controller
                         ->whereDate('created_at', $dateStr);
                     
                     if ($clinic_id) {
-                        $femaleQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $femaleQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $female = $femaleQuery->count();
@@ -930,9 +880,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('created_at', '<=', $month_end . ' 23:59:59');
                     
                     if ($clinic_id) {
-                        $maleQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $maleQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $male = $maleQuery->count();
@@ -943,9 +891,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('created_at', '<=', $month_end . ' 23:59:59');
                     
                     if ($clinic_id) {
-                        $femaleQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $femaleQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $female = $femaleQuery->count();
@@ -971,9 +917,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('created_at', '<=', $year_end . ' 23:59:59');
                     
                     if ($clinic_id) {
-                        $maleQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $maleQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $male = $maleQuery->count();
@@ -984,9 +928,7 @@ class FinancialManagementDashboardController extends Controller
                         ->where('created_at', '<=', $year_end . ' 23:59:59');
                     
                     if ($clinic_id) {
-                        $femaleQuery->whereHas('creator', function ($query) use ($clinic_id) {
-                            $query->where('clinic_id', $clinic_id);
-                        });
+                        $femaleQuery->where('clinic_id', $clinic_id);
                     }
                     
                     $female = $femaleQuery->count();

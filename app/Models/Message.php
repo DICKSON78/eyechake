@@ -2,15 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Message extends Model
 {
-    use HasFactory;
+    use BelongsToClinic, HasFactory;
 
-    protected $fillable = ['message', 'phone', 'patient_id', 'api_response'];
+    protected $fillable = ['clinic_id', 'message', 'phone', 'patient_id', 'api_response'];
 
     public function patient()
     {

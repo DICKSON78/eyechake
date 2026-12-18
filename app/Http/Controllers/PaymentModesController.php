@@ -60,7 +60,7 @@ class PaymentModesController extends Controller
                 $data->where('payment_type', $payment_type);
             }
 
-            $data = $data->paginate($per_page);
+            $data = $data->orderBy('id')->paginate($per_page);
             return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
         } catch (\Illuminate\Database\QueryException $e) {
             \Log::error('PaymentModesController index query error', [

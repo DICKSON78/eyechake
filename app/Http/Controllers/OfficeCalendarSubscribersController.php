@@ -59,11 +59,18 @@ class OfficeCalendarSubscribersController extends Controller
         }
 
         // Create new subscriber
-        $subscriber = NewsletterSubscriber::create([
-            'email' => $email
-        ]);
+        $subscriber = new NewsletterSubscriber(['email' => $email]);
+        $subscriber->clinic_id = $this->websiteClinicId($request);
+        $subscriber->save();
 
         return $this->sendResponse($subscriber, Response::HTTP_OK, 'Thank you for subscribing to our newsletter!');
     }
-}
 
+    /** The branch the visitor chose, otherwise the main clinic (as for website appointments). */
+    private function websiteClinicId(Request $request): ?int
+    {
+        $chosen = \App\Models\Clinic::where('status', 'Active')->whereKey($request->input('clinic_id'))->value('id');
+
+        return $chosen ?? \App\Models\Clinic::where('status', 'Active')->min('id');
+    }
+}
