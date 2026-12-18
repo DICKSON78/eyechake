@@ -1,64 +1,90 @@
 import React, { useEffect, useState } from "react";
 import {
   Box,
+  Button,
   Card,
   CardContent,
-  CardHeader,
+  Chip,
   Divider,
   Grid,
   IconButton,
-  TextField,
+  InputAdornment,
   Tooltip,
   Typography,
-  CircularProgress,
-  Chip,
 } from "@mui/material";
 import {
   RefreshRounded as RefreshIcon,
   SearchRounded as SearchIcon,
-  InventoryRounded as InventoryIcon,
+  FilterAltOffRounded as ClearIcon,
 } from "@mui/icons-material";
 
 import Page, { Header as PageHeader } from "../../../components/Page";
 import Table from "../../../components/Table";
 import Select from "../../../components/Select";
+import TextField from "../../../components/TextField";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, safeExtractArray, safeExtractPaginatedData } from "../../../helpers";
+
+const EMPTY_FILTERS = {
+  page: 1,
+  per_page: 25,
+  lens_type: undefined,
+  stock: undefined,
+  sph: undefined,
+  cyl: undefined,
+  q: undefined,
+};
+
+const STOCK_OPTIONS = [
+  { label: "All", value: "" },
+  { label: "In stock", value: "in_stock" },
+  { label: "Running low", value: "low" },
+  { label: "Out of stock", value: "out" },
+];
+
+// Balance with its state: finished, running low (at or below the minimum) or in stock.
+const StockBalance = ({ item }) => {
+  const balance = Number(item.balance || 0);
+  const minimum = Number(item.minimum_stock || 0);
+  const [color, label] =
+    balance <= 0
+      ? ["error", "Out of stock"]
+      : minimum > 0 && balance <= minimum
+      ? ["warning", `${numberFormat(balance)} · Low`]
+      : ["success", numberFormat(balance)];
+
+  return (
+    <Chip
+      size="small"
+      color={color}
+      variant={balance <= 0 ? "filled" : "outlined"}
+      label={label}
+      sx={{ fontWeight: 600, minWidth: 64 }}
+    />
+  );
+};
 
 const LensStock = () => {
   const addToast = useToast();
 
-  const [params, setParams] = useState({
-    page: 1,
-    per_page: 25,
-    lens_type: undefined,
-    sph: undefined,
-    cyl: undefined,
-    q: undefined,
-  });
+  const [params, setParams] = useState(EMPTY_FILTERS);
+  // What is typed in the search boxes; the list is asked for once typing pauses.
+  const [typed, setTyped] = useState({ q: "", sph: "", cyl: "" });
 
-  const { data: lensTypes, loading: loadingLensTypes } = useFetch(
+  const { data: lensTypes } = useFetch(
     "api/lens-types",
     { status: "Active", per_page: 500 },
     true,
     [],
-    (response) => {
-      // safeExtractArray starts at response.data internally, so path is 'data.data' not 'data.data.data'
-      const extracted = safeExtractArray(response, 'data.data', []);
-      return extracted;
-    }
+    (response) => safeExtractArray(response, "data.data", [])
   );
 
   const { data, loading, error, handleFetch } = useFetch(
     "api/lens-stock",
     params,
     true,
-    {
-      data: [],
-      total: 0,
-      page: 1,
-    },
-    (response) => safeExtractPaginatedData(response, 'data.data')
+    { data: [], total: 0, page: 1 },
+    (response) => safeExtractPaginatedData(response, "data.data")
   );
 
   useEffect(() => {
@@ -69,40 +95,36 @@ const LensStock = () => {
     if (error) {
       addToast({ message: formatError(error), severity: "error" });
     }
-  }, [error, addToast]);
+  }, [error]);
 
-  const handleSearch = () => {
-    setParams({ ...params, page: 1 });
-    handleFetch();
-  };
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setParams((current) => {
+        const next = {
+          ...current,
+          q: typed.q.trim() || undefined,
+          sph: typed.sph.trim() || undefined,
+          cyl: typed.cyl.trim() || undefined,
+        };
+        const changed = next.q !== current.q || next.sph !== current.sph || next.cyl !== current.cyl;
+        return changed ? { ...next, page: 1 } : current;
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [typed]);
 
   const handleClear = () => {
-    setParams({
-      page: 1,
-      per_page: 25,
-      lens_type: undefined,
-      sph: undefined,
-      cyl: undefined,
-      q: undefined,
-    });
+    setTyped({ q: "", sph: "", cyl: "" });
+    setParams(EMPTY_FILTERS);
   };
 
-  // Extract SV lens types and Multifocal lens types
-  // Ensure lensTypes is always an array before filtering
-  const safeLensTypes = Array.isArray(lensTypes) ? lensTypes : [];
-
-  // Build lens type options dynamically from database
   const lensTypeOptions = [
-    { label: "All Lens Types", value: "" },
-    ...safeLensTypes.map((lt) => ({
-      label: lt.name,
-      value: lt.name,
-    })),
+    { label: "All lens types", value: "" },
+    ...(Array.isArray(lensTypes) ? lensTypes : []).map((lt) => ({ label: lt.name, value: lt.name })),
   ];
 
-  // Determine if current lens type is Single Vision (for SPH/CYL fields)
-  const isSingleVision = params.lens_type &&
-    (params.lens_type === "Single Vision" || params.lens_type === "SV");
+  const isSingleVision = params.lens_type === "Single Vision" || params.lens_type === "SV";
+  const hasFilters = !!(params.lens_type || params.stock || typed.q || typed.sph || typed.cyl);
 
   return (
     <Page
@@ -115,9 +137,9 @@ const LensStock = () => {
       <Card>
         <PageHeader
           title="Lens Stock"
-          subtitle={`${data.total || 0} lenses available`}
+          subtitle={`${numberFormat(data.total || 0)} lenses${hasFilters ? " match the filters" : ""}`}
           trailing={
-            <Tooltip title="Refresh List">
+            <Tooltip title="Refresh list">
               <IconButton onClick={handleFetch} disabled={loading}>
                 <RefreshIcon />
               </IconButton>
@@ -126,179 +148,148 @@ const LensStock = () => {
         />
         <Divider />
         <CardContent>
-          {/* Search Filters */}
-          <Grid container spacing={2} sx={{ mb: 3 }}>
-            <Grid size={{ xs: 12, md: 3 }}>
+          <Grid container spacing={2} alignItems="flex-end" sx={{ mb: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
               <Select
                 fullWidth
                 label="Lens Type"
+                placeholder="All lens types"
                 value={params.lens_type || ""}
-                onChange={(value) =>
-                  setParams({ ...params, lens_type: value || undefined, page: 1 })
-                }
-                clearable
+                onChange={(value) => setParams({ ...params, lens_type: value || undefined, page: 1 })}
                 options={lensTypeOptions}
                 optionsLabel="label"
                 optionsValue="value"
               />
             </Grid>
-            {isSingleVision && (
-              <>
-                <Grid size={{ xs: 12, md: 3 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+              <Select
+                fullWidth
+                label="Stock"
+                placeholder="All"
+                value={params.stock || ""}
+                onChange={(value) => setParams({ ...params, stock: value || undefined, page: 1 })}
+                options={STOCK_OPTIONS}
+                optionsLabel="label"
+                optionsValue="value"
+              />
+            </Grid>
+            {isSingleVision ? (
+              <React.Fragment>
+                <Grid size={{ xs: 6, md: 1.5 }}>
                   <TextField
                     fullWidth
-                    label="Sphere (Sph)"
-                    value={params.sph || ""}
-                    onChange={(e) =>
-                      setParams({ ...params, sph: e.target.value || undefined })
-                    }
-                    placeholder="e.g., -2.00, +1.50"
-                    helperText="Search by sphere value"
+                    label="Sphere"
+                    placeholder="-2.00"
+                    value={typed.sph}
+                    onChange={(value) => setTyped({ ...typed, sph: value })}
                   />
                 </Grid>
-                <Grid size={{ xs: 12, md: 3 }}>
+                <Grid size={{ xs: 6, md: 1.5 }}>
                   <TextField
                     fullWidth
-                    label="Cylinder (Cyl)"
-                    value={params.cyl || ""}
-                    onChange={(e) =>
-                      setParams({ ...params, cyl: e.target.value || undefined })
-                    }
-                    placeholder="e.g., -0.50, +1.00"
-                    helperText="Search by cylinder value"
+                    label="Cylinder"
+                    placeholder="-0.50"
+                    value={typed.cyl}
+                    onChange={(value) => setTyped({ ...typed, cyl: value })}
                   />
                 </Grid>
-              </>
-            )}
-            <Grid size={{ xs: 12, md: isSingleVision ? 3 : 9 }}>
+              </React.Fragment>
+            ) : null}
+            <Grid size={{ xs: 12, sm: 8, md: "grow" }}>
               <TextField
                 fullWidth
-                label="Search by Name or Code"
-                value={params.q || ""}
-                onChange={(e) =>
-                  setParams({ ...params, q: e.target.value || undefined })
-                }
-                placeholder="Search lens name, code, or specifications"
+                label="Search"
+                placeholder="Lens name or code"
+                value={typed.q}
+                onChange={(value) => setTyped({ ...typed, q: value })}
                 InputProps={{
-                  endAdornment: (
-                    <IconButton onClick={handleSearch} size="small">
-                      <SearchIcon />
-                    </IconButton>
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon fontSize="small" />
+                    </InputAdornment>
                   ),
                 }}
               />
             </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Box sx={{ display: "flex", gap: 2 }}>
-                <Tooltip title="Search">
-                  <IconButton
-                    variant="contained"
-                    color="primary"
-                    onClick={handleSearch}
-                    disabled={loading}
-                  >
-                    <SearchIcon />
-                  </IconButton>
-                </Tooltip>
-                <Tooltip title="Clear Filters">
-                  <IconButton onClick={handleClear} disabled={loading}>
-                    Clear
-                  </IconButton>
-                </Tooltip>
-              </Box>
+            <Grid size={{ xs: 12, sm: 4, md: "auto" }}>
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<ClearIcon />}
+                onClick={handleClear}
+                disabled={!hasFilters}
+                sx={{ height: 40 }}
+              >
+                Clear
+              </Button>
             </Grid>
           </Grid>
 
-          {loading ? (
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                height: "200px",
-              }}
-            >
-              <CircularProgress />
-            </Box>
-          ) : (
-            <Table
-              loading={loading}
-              columns={[
-                {
-                  field: "index",
-                  headerName: "S/N",
-                  valueGetter: (item, index) =>
-                    params.per_page * (params.page - 1) + index + 1,
-                },
-                {
-                  field: "name",
-                  headerName: "Lens Name",
-                },
-                {
-                  field: "code",
-                  headerName: "Code",
-                },
-                {
-                  field: "lens_type",
-                  headerName: "Lens Type",
-                  valueGetter: (item) => item.lens_type?.name || "N/A",
-                  renderCell: (item) => {
-                    const lensTypeName = item.lens_type?.name || "N/A";
-                    const isSV = lensTypeName === "Single Vision";
-                    const isMultifocal = ["Bifocal", "Progressive"].includes(
-                      lensTypeName
-                    );
-                    return (
-                      <Chip
-                        label={lensTypeName}
-                        size="small"
-                        color={
-                          isSV
-                            ? "primary"
-                            : isMultifocal
-                            ? "secondary"
-                            : "default"
-                        }
-                        variant="outlined"
-                      />
-                    );
-                  },
-                },
-                {
-                  field: "balance",
-                  headerName: "Stock Balance",
-                  valueGetter: (item) => numberFormat(item.balance || 0),
-                },
-                {
-                  field: "unit_buying_price",
-                  headerName: "Buying Price",
-                  valueGetter: (item) =>
-                    item.unit_buying_price
-                      ? numberFormat(item.unit_buying_price)
-                      : "N/A",
-                },
-                {
-                  field: "unit_of_measure",
-                  headerName: "Unit",
-                  valueGetter: (item) => item.unit_of_measure?.name || "N/A",
-                },
-                {
-                  field: "templates",
-                  headerName: "Specifications",
-                  valueGetter: (item) => item.templates || "N/A",
-                  show: false,
-                },
-              ]}
-              items={Array.isArray(data?.data) ? data.data : []}
-              itemCount={data?.total ?? 0}
-              page={params.page}
-              pageSize={params.per_page}
-              onPageChange={(page) => setParams({ ...params, page })}
-              onPageSizeChange={(value) =>
-                setParams({ ...params, per_page: value, page: 1 })
-              }
-            />
-          )}
+          <Table
+            loading={loading}
+            columns={[
+              {
+                field: "index",
+                headerName: "S/N",
+                valueGetter: (item, index) => params.per_page * (params.page - 1) + index + 1,
+              },
+              {
+                field: "name",
+                headerName: "Lens",
+                renderCell: (item) => (
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}>
+                      {item.name}
+                    </Typography>
+                    {item.code ? (
+                      <Typography variant="caption" color="text.secondary">
+                        {item.code}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                ),
+              },
+              {
+                field: "lens_type",
+                headerName: "Lens Type",
+                renderCell: (item) =>
+                  item.lens_type?.name ? (
+                    <Chip label={item.lens_type.name} size="small" variant="outlined" />
+                  ) : (
+                    "-"
+                  ),
+              },
+              {
+                field: "balance",
+                headerName: "Stock",
+                renderCell: (item) => <StockBalance item={item} />,
+              },
+              {
+                field: "minimum_stock",
+                headerName: "Minimum",
+                hideOnMobile: true,
+                valueGetter: (item) => (Number(item.minimum_stock) > 0 ? numberFormat(item.minimum_stock) : "-"),
+              },
+              {
+                field: "unit_buying_price",
+                headerName: "Buying Price",
+                hideOnMobile: true,
+                valueGetter: (item) => (item.unit_buying_price ? numberFormat(item.unit_buying_price) : "-"),
+              },
+              {
+                field: "unit_of_measure",
+                headerName: "Unit",
+                hideOnMobile: true,
+                valueGetter: (item) => item.unit_of_measure?.name || "-",
+              },
+            ]}
+            items={Array.isArray(data?.data) ? data.data : []}
+            itemCount={data?.total ?? 0}
+            page={params.page}
+            pageSize={params.per_page}
+            onPageChange={(page) => setParams({ ...params, page })}
+            onPageSizeChange={(value) => setParams({ ...params, per_page: value, page: 1 })}
+          />
         </CardContent>
       </Card>
     </Page>
@@ -306,4 +297,3 @@ const LensStock = () => {
 };
 
 export default LensStock;
-

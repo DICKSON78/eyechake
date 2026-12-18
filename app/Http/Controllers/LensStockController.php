@@ -28,6 +28,7 @@ class LensStockController extends Controller
             'sph' => 'sometimes|string', // Sphere value for SV lenses
             'cyl' => 'sometimes|string', // Cylinder value for SV lenses
             'q' => 'sometimes|string', // General search query
+            'stock' => 'sometimes|nullable|in:in_stock,low,out',
         ]);
 
         $user = $request->user();
@@ -105,6 +106,15 @@ class LensStockController extends Controller
                       ->orWhere('code', 'like', '%' . $request->q . '%')
                       ->orWhere('templates', 'like', '%' . $request->q . '%');
             });
+        }
+
+        // Stock status: in stock, running low (at or below its minimum), or finished.
+        if ($request->stock === 'in_stock') {
+            $data->where('balance', '>', 0);
+        } elseif ($request->stock === 'low') {
+            $data->where('balance', '>', 0)->where('minimum_stock', '>', 0)->whereColumn('balance', '<=', 'minimum_stock');
+        } elseif ($request->stock === 'out') {
+            $data->where(fn ($q) => $q->whereNull('balance')->orWhere('balance', '<=', 0));
         }
 
         $data->orderBy('name', 'asc');
