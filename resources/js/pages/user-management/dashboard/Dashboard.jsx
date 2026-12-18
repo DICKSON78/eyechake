@@ -24,6 +24,8 @@ import { useFetch } from "../../../hooks";
 import { formatDate } from "../../../helpers";
 import InfoCard from "../../dashboard/InfoCard";
 
+import DashboardSection from "../../../components/DashboardSection";
+import BadgeSectionIcon from "@mui/icons-material/BadgeRounded";
 const EmployeeManagementDashboard = () => {
   const navigate = useNavigate();
   const { data: response, loading, error } = useFetch("api/employee-management/dashboard");
@@ -54,7 +56,8 @@ const EmployeeManagementDashboard = () => {
         Employee Management Dashboard
       </Typography>
 
-      <Grid container spacing={3}>
+      <DashboardSection title="Employees Overview" icon={<BadgeSectionIcon />}>
+        <Grid container spacing={3}>
         {cards.map((card) => (
           <Grid size={{ xs: 12, sm: 6, md: 3 }} key={card.title}>
             <InfoCard {...card} />
@@ -95,6 +98,7 @@ const EmployeeManagementDashboard = () => {
           </Paper>
         </Grid>
       </Grid>
+      </DashboardSection>
     </Box>
   );
 };

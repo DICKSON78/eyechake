@@ -4,22 +4,14 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "@mui/material/styles";
 import {
   AppBar,
-  Avatar,
   Box,
   Button,
-  CardHeader,
   Chip,
   Divider,
   Drawer,
   IconButton,
-  ListItem,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
   Menu as MuiMenu,
   MenuItem,
-  MenuList,
-  Modal as MuiModal,
   Popover,
   Stack,
   ThemeProvider,
@@ -33,16 +25,14 @@ import {
   AssessmentRounded as ReportsIcon,
   BusinessRounded as MedicineIcon,
   DashboardRounded as DashboardIcon,
-  DarkModeRounded as DarkModeIcon,
   EventNoteRounded as AppointmentIcon,
   ExpandMoreRounded as ChevronDownIcon,
   HomeRounded as HomeIcon,
-  LightModeOutlined as LightModeIcon,
   LocalHospitalRounded as ConsultationIcon,
   LockRounded as LockIcon,
   LogoutRounded as LogoutIcon,
+  ApartmentRounded as ClinicIcon,
   MedicationRounded as PharmacyIcon,
-  MoreVert as MoreIcon,
   Person2Rounded as UserIcon,
   RemoveRedEyeRounded as OpticianIcon,
   ScienceRounded as ProcedureIcon,
@@ -55,15 +45,17 @@ import MenuIcon from "../components/icons/Menu";
 import darkTheme from "../themes/dark";
 import Menu from "../components/Menu";
 import ClinicSwitcher from "../components/ClinicSwitcher";
+import HeaderClock from "../components/HeaderClock";
 import Modal from "../components/Modal";
 import ChangePassword from "../pages/auth/ChangePassword";
-import loader from "../../images/loader.svg";
+import SystemPreloader from "../components/SystemPreloader";
 
 import useFetch from "../hooks/useFetch";
 import { useFilterContext } from "../contexts/FilterContext";
 
 import { numberFormat, shortName } from "../helpers";
-import { clearActiveClinic } from "../helpers/activeClinic";
+import { canManageClinics, clearActiveClinic } from "../helpers/activeClinic";
+import { hasPrivilege, isAdmin } from "../helpers/privileges";
 
 const drawerWidth = 272;
 
@@ -116,6 +108,14 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
       clearTimeout(timer);
     };
   }, []);
+
+  // Not signed in: this layout only holds system pages, so go to login
+  // (it used to show a blank page).
+  useEffect(() => {
+    if (!hasToken) {
+      navigate("/login", { replace: true });
+    }
+  }, [hasToken, navigate]);
 
   const { data: user, loading, error } = useFetch(
     hasToken ? "/api/auth/user" : null,
@@ -213,13 +213,6 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
 
   const toggleDrawer = () => {
     setIsDrawerOpen(!isDrawerOpen);
-  };
-
-  const toggleTheme = () => {
-    const themeMode = theme.palette.mode === "light" ? "dark" : "light";
-    window.localStorage.removeItem("theme_mode");
-    window.localStorage.setItem("theme_mode", themeMode);
-    setThemeMode(themeMode);
   };
 
   const handleAccountMenuOpen = (event) => {
@@ -394,6 +387,60 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
     },
   ];
 
+  // Profile chip and account card (same design as the Skulify top bar).
+  const userInitial = (() => {
+    // Skip titles like "Opt." or "Dr." so the letter is the person's own.
+    const words = String(userData?.full_name || "")
+      .replace(/\([^)]*\)/g, " ")
+      .split(/\s+/)
+      .filter((w) => w && !w.endsWith("."));
+    return (words[0]?.[0] || "?").toUpperCase();
+  })();
+  const canOpenSettings =
+    canManageClinics(userData) || isAdmin(userData) || hasPrivilege(userData, "settings");
+  const avatarSx = (size, fontSize) => ({
+    display: "grid",
+    placeItems: "center",
+    width: size,
+    height: size,
+    flexShrink: 0,
+    borderRadius: "50%",
+    color: "#fff",
+    bgcolor: "#2196F3",
+    fontSize,
+    fontWeight: 700,
+  });
+  const accountSectionSx = {
+    px: 1.5,
+    pt: 1.1,
+    pb: 0.75,
+    color: "text.secondary",
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: "0.08em",
+    textTransform: "uppercase",
+  };
+  const accountItemSx = {
+    display: "flex",
+    alignItems: "center",
+    gap: 1.25,
+    width: "100%",
+    px: 1.5,
+    py: 1.25,
+    border: 0,
+    borderRadius: "12px",
+    color: "text.primary",
+    bgcolor: "transparent",
+    fontFamily: "inherit",
+    fontSize: 14,
+    fontWeight: 500,
+    textAlign: "left",
+    cursor: "pointer",
+    transition: "background-color 150ms ease",
+    "&:hover": { bgcolor: "action.hover" },
+    "& svg": { fontSize: 18, color: "text.secondary" },
+  };
+
   return (
     <React.Fragment>
       {user ? (
@@ -447,30 +494,12 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
                   </Typography>
                 </Typography>
 
-                {/* Navigation Menu Items - Hidden per user request */}
+                <HeaderClock sx={{ ml: 2.5, display: { xs: "none", lg: "flex" } }} />
+
                 <Box sx={{ flexGrow: 1 }} />
 
                 <ClinicSwitcher user={userData} />
 
-                <Tooltip
-                  title={
-                    theme.palette.mode === "light"
-                      ? "Enable dark mode"
-                      : "Disable dark mode"
-                  }
-                >
-                  <IconButton
-                    color="inherit"
-                    sx={{ mr: { xs: 2, sm: 2, md: 1 }, color: "inherit" }}
-                    onClick={toggleTheme}
-                  >
-                    {theme.palette.mode === "light" ? (
-                      <DarkModeIcon sx={{ color: "inherit" }} />
-                    ) : (
-                      <LightModeIcon sx={{ color: "inherit" }} />
-                    )}
-                  </IconButton>
-                </Tooltip>
 
                 {userData && userData.privileges && userData.privileges.dashboard &&
                   location.pathname.indexOf("/dashboard") === 0 ? (
@@ -489,48 +518,48 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
                   />
                 ) : null}
 
-                <Chip
-                  variant="outlined"
-                  sx={{
-                    display: { xs: "none", sm: "none", md: "inline-flex" },
-                  }}
-                  color="primary"
-                  avatar={
-                    <Avatar>
-                      <UserIcon fontSize="small" />
-                    </Avatar>
-                  }
-                  label={
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                    >
-                      <Typography
-                        variant="body2"
-                        color="primary.contrastText"
-                      >
-                        {shortName(userData.full_name)}
-                      </Typography>
-                      <ChevronDownIcon sx={{ ml: 0.5 }} />
-                    </Stack>
-                  }
+                {/* Profile chip: initial, name, arrow. Opens the account card. */}
+                <Box
+                  component="button"
+                  type="button"
                   onClick={handleAccountMenuOpen}
-                />
-
-                <IconButton
-                  color="inherit"
+                  aria-haspopup="menu"
+                  aria-expanded={isAccountMenuOpen}
+                  aria-label="Account menu"
                   sx={{
-                    display: {
-                      xs: "inline-flex",
-                      sm: "inline-flex",
-                      md: "none",
-                    },
-                    color: "inherit",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 1.1,
+                    p: "4px 10px 4px 4px",
+                    border: "1px solid rgba(255, 255, 255, 0.12)",
+                    borderRadius: 999,
+                    color: "#fff",
+                    bgcolor: "rgba(255, 255, 255, 0.08)",
+                    cursor: "pointer",
+                    fontFamily: "inherit",
+                    transition: "background-color 160ms ease",
+                    "&:hover": { bgcolor: "rgba(255, 255, 255, 0.14)" },
                   }}
-                  onClick={handleAccountMenuOpen}
                 >
-                  <MoreIcon sx={{ color: "inherit" }} />
-                </IconButton>
+                  <Box component="span" sx={avatarSx(30, 12)}>
+                    {userInitial}
+                  </Box>
+                  <Box
+                    component="span"
+                    sx={{
+                      display: { xs: "none", sm: "block" },
+                      maxWidth: 130,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      fontSize: 13,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {shortName(userData.full_name)}
+                  </Box>
+                  <ChevronDownIcon sx={{ fontSize: 16, opacity: 0.7 }} />
+                </Box>
               </Toolbar>
               <Divider />
             </AppBar>
@@ -629,80 +658,91 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
             anchorEl={anchorEl}
             open={isAccountMenuOpen}
             onClose={handleAccountMenuClose}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+            slotProps={{
+              paper: {
+                sx: {
+                  mt: 1.25,
+                  width: 260,
+                  p: 1,
+                  borderRadius: "18px",
+                  border: "1px solid #dae2ed",
+                  boxShadow: "0px 8px 24px 0px rgba(140, 149, 159, 0.16)",
+                },
+              },
+            }}
           >
-            <CardHeader
-              title={shortName(userData.full_name)}
-              subheader={userData.job_title?.name}
-              titleTypographyProps={{
-                variant: "subtitle1",
-                fontWeight: "500",
+            {/* Who is signed in */}
+            <Stack direction="row" alignItems="center" spacing={1.5} sx={{ p: 1.5, mb: 0.75, borderBottom: "1px solid #dae2ed" }}>
+              <Box component="span" sx={avatarSx(38, 13)}>
+                {userInitial}
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography noWrap sx={{ fontSize: 14, fontWeight: 600, color: "text.primary" }}>
+                  {shortName(userData.full_name)}
+                </Typography>
+                <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
+                  {userData.username}
+                  {userData.job_title?.name ? ` · ${userData.job_title.name}` : ""}
+                </Typography>
+              </Box>
+            </Stack>
+
+            <Typography sx={accountSectionSx}>Current workspace</Typography>
+            <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 1.5, pb: 1, color: "text.primary" }}>
+              <ClinicIcon sx={{ fontSize: 18, color: "primary.main" }} />
+              <Typography noWrap sx={{ fontSize: 14, fontWeight: 500 }}>
+                {userData.clinic?.name || window.APP_NAME}
+              </Typography>
+            </Stack>
+
+            <Box sx={{ height: "1px", mx: 0.75, my: 1, bgcolor: "#dae2ed" }} />
+
+            <Box
+              component="button"
+              type="button"
+              sx={accountItemSx}
+              onClick={() => {
+                handleAccountMenuClose();
+                openChangePasswordModal();
               }}
-              avatar={
-                <Avatar>
-                  <UserIcon />
-                </Avatar>
-              }
-            />
-            <Divider />
-            <MenuList dense>
-              <ListItem disablePadding>
-                <ListItemButton
-                  role={undefined}
-                  onClick={() => {
-                    handleAccountMenuClose();
-                    openChangePasswordModal();
-                  }}
-                >
-                  <ListItemIcon sx={{ minWidth: 32 }}>
-                    <LockIcon />
-                  </ListItemIcon>
-                  <ListItemText>Change Password</ListItemText>
-                </ListItemButton>
-              </ListItem>
-              <ListItem disablePadding>
-                <ListItemButton
-                  role={undefined}
-                  onClick={() => {
-                    handleAccountMenuClose();
-                    handleLogout();
-                  }}
-                >
-                  <ListItemIcon sx={{ minWidth: 32 }}>
-                    <LogoutIcon />
-                  </ListItemIcon>
-                  <ListItemText>Logout</ListItemText>
-                </ListItemButton>
-              </ListItem>
-            </MenuList>
+            >
+              <LockIcon /> Change Password
+            </Box>
+            {canOpenSettings ? (
+              <Box
+                component="button"
+                type="button"
+                sx={accountItemSx}
+                onClick={() => {
+                  handleAccountMenuClose();
+                  navigate("/settings/clinic-details");
+                }}
+              >
+                <SettingsIcon /> Settings
+              </Box>
+            ) : null}
+
+            <Box sx={{ height: "1px", mx: 0.75, my: 1, bgcolor: "#dae2ed" }} />
+
+            <Box
+              component="button"
+              type="button"
+              sx={{ ...accountItemSx, color: "error.main", "& svg": { fontSize: 18 } }}
+              onClick={() => {
+                handleAccountMenuClose();
+                handleLogout();
+              }}
+            >
+              <LogoutIcon /> Logout
+            </Box>
           </Popover>
         </React.Fragment>
       ) : null}
 
       <Modal ref={modalRef} />
-      <MuiModal
-        open={loading}
-        hideBackdrop
-        disableAutoFocus
-        disableEnforceFocus
-        sx={{ pointerEvents: 'none' }}
-      >
-        <Box
-          display="flex"
-          height="100vh"
-          alignItems="center"
-          justifyContent="center"
-          sx={{ pointerEvents: 'none' }}
-        >
-          <Box
-            component="img"
-            src={loader}
-            alt=""
-            width={96}
-            height={96}
-            sx={{ pointerEvents: 'none' }}
-          />
-        </Box>
-      </MuiModal>
+      {loading || (hasToken && !userData && !error) ? <SystemPreloader /> : null}
     </React.Fragment>
   );
 };

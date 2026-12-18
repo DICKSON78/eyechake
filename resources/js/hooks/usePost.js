@@ -53,18 +53,8 @@ const usePost = (uri, payload = null) => {
         ];
 
         if (notificationEndpoints.some(endpoint => normalizedUri.includes(endpoint))) {
-          console.log('Triggering notification refresh for endpoint:', normalizedUri);
-          // Use multiple attempts with increasing delays to ensure backend has processed
-          const triggerNotifications = () => {
-            notificationEvents.refresh();
-          };
-
-          // Immediate trigger
-          setTimeout(triggerNotifications, 200);
-          // Follow-up trigger in case backend is slow
-          setTimeout(triggerNotifications, 1000);
-          // Final trigger to ensure consistency
-          setTimeout(triggerNotifications, 3000);
+          // The server has finished by the time it answers, so one refresh is enough.
+          setTimeout(() => notificationEvents.refresh(), 200);
         }
       })
       .catch((error) => {

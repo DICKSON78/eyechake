@@ -60,6 +60,9 @@ import { useFetch, useToast } from "../../../hooks";
 import usePrivilege from "../../../hooks/usePrivilege";
 import { formatDateForDb, formatError, numberFormat, getWeekStartDate } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import CampaignSectionIcon from "@mui/icons-material/CampaignRounded";
+import ForumSectionIcon from "@mui/icons-material/ForumRounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const safeNavigate = (path, requiredPrivilege) => {
@@ -168,10 +171,11 @@ const Dashboard = () => {
         <React.Fragment>
           <Box sx={{ width: '100%', maxWidth: '100%' }}>
             {/* First Row - 4 Cards */}
-            <Grid
+            <DashboardSection title="Marketing Overview" icon={<CampaignSectionIcon />}>
+              <Grid
               container
               spacing={{ xs: 1, sm: 2, md: 3 }}
-              sx={{ mb: 4, width: '100%' }}
+              sx={{ width: '100%' }}
             >
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <InfoCard
@@ -209,12 +213,14 @@ const Dashboard = () => {
                 />
               </Grid>
             </Grid>
+            </DashboardSection>
 
             {/* Second Row - 3 Cards */}
-            <Grid
+            <DashboardSection title="Planning & Communication" icon={<ForumSectionIcon />}>
+              <Grid
               container
               spacing={{ xs: 1, sm: 2, md: 3 }}
-              sx={{ mb: 4, width: '100%' }}
+              sx={{ width: '100%' }}
             >
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
                 <InfoCard
@@ -244,6 +250,7 @@ const Dashboard = () => {
                 />
               </Grid>
             </Grid>
+            </DashboardSection>
 
             {/* Charts Section - Full Width */}
             <Grid

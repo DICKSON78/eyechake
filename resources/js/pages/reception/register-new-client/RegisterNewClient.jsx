@@ -28,6 +28,11 @@ import {
   Work as WorkIcon,
   Payment as PaymentIcon,
   Info as InfoIcon,
+  SchoolRounded as StudentIcon,
+  BusinessCenterRounded as BusinessIcon,
+  StarRounded as PrestigeIcon,
+  VolunteerActivismRounded as OutreachIcon,
+  WorkspacePremiumRounded as VipIcon,
 } from '@mui/icons-material';
 import Form from "../../../components/Form";
 import TextField from "../../../components/TextField";
@@ -852,67 +857,29 @@ const RegisterNewClient = () => {
               </Grid>
 
               <Grid size={{ xs: 12 }}>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap">
+                <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap>
                   {[
-                    { key: 'is_student', label: 'Student', icon: '🎓' },
-                    { key: 'is_businessperson', label: 'Businessperson', icon: '💼' },
-                    { key: 'is_vip', label: 'Prestige', icon: '⭐' },
-                    { key: 'is_outreach', label: 'Outreach Client', icon: '🤝' },
-                    { key: 'is_employee', label: 'VIP', icon: '👔' },
+                    { key: 'is_student', label: 'Student', icon: <StudentIcon /> },
+                    { key: 'is_businessperson', label: 'Businessperson', icon: <BusinessIcon /> },
+                    { key: 'is_vip', label: 'Prestige', icon: <PrestigeIcon /> },
+                    { key: 'is_outreach', label: 'Outreach Client', icon: <OutreachIcon /> },
+                    { key: 'is_employee', label: 'VIP', icon: <VipIcon /> },
                   ].map(({ key, label, icon }) => (
-                    <Paper
+                    <FormControlLabel
                       key={key}
-                      elevation={0}
-                      sx={{
-                        p: 1.5,
-                        borderRadius: 2,
-                        border: `2px solid ${formData[key] ? theme.palette.secondary.main : theme.palette.divider}`,
-                        backgroundColor: formData[key]
-                          ? alpha(theme.palette.secondary.main, 0.1)
-                          : theme.palette.background.paper,
-                        transition: 'all 0.2s ease',
-                        cursor: 'pointer',
-                        flex: { xs: '1 1 100%', sm: '1 1 auto' },
-                        minWidth: { sm: 140 },
-                        '&:hover': {
-                          borderColor: theme.palette.secondary.main,
-                          backgroundColor: alpha(theme.palette.secondary.main, 0.1),
-                          transform: 'translateY(-2px)',
-                          boxShadow: `0 4px 12px ${alpha(theme.palette.secondary.main, 0.2)}`,
-                        },
-                      }}
-                      onClick={() =>
-                        setFormData({ ...formData, [key]: !formData[key] })
+                      control={
+                        <Checkbox
+                          checked={!!formData[key]}
+                          onChange={(e) => setFormData({ ...formData, [key]: e.target.checked })}
+                        />
                       }
-                    >
-                      <FormControlLabel
-                        control={
-                          <Checkbox
-                            checked={formData[key]}
-                            onChange={(e) =>
-                              setFormData({ ...formData, [key]: e.target.checked })
-                            }
-                            sx={{
-                              color: theme.palette.secondary.main,
-                              '&.Mui-checked': {
-                                color: theme.palette.secondary.main,
-                              },
-                            }}
-                          />
-                        }
-                        label={
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography component="span" sx={{ fontSize: 18 }}>
-                              {icon}
-                            </Typography>
-                            <Typography variant="body2" fontWeight={600}>
-                              {label}
-                            </Typography>
-                          </Box>
-                        }
-                        sx={{ m: 0 }}
-                      />
-                    </Paper>
+                      label={
+                        <Stack direction="row" spacing={0.75} alignItems="center">
+                          <Box sx={{ display: 'flex', color: 'text.secondary', '& svg': { fontSize: 20 } }}>{icon}</Box>
+                          <Typography variant="body2">{label}</Typography>
+                        </Stack>
+                      }
+                    />
                   ))}
                 </Stack>
               </Grid>

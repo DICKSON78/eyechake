@@ -10,12 +10,21 @@ import {
   IconButton,
   Stack,
   Tooltip,
-  Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import EditIcon from "@mui/icons-material/EditRounded";
+import {
+  AccountBalanceWalletRounded as NetProfitIcon,
+  AttachMoneyRounded as RevenueIcon,
+  GroupRounded as PatientsIcon,
+  MoneyOffRounded as ExpensesIcon,
+  PendingActionsRounded as PendingIcon,
+} from "@mui/icons-material";
+import { blue, cyan, orange, red, teal } from "@mui/material/colors";
+import InfoCard from "../../dashboard/InfoCard";
 
 import Page, { Header as PageHeader } from "../../../components/Page";
+import { clinicLimitReached, clinicLimitMessage } from "../../../helpers/clinicLimit";
 import Table from "../../../components/Table";
 import DatePicker from "../../../components/DatePicker";
 import Modal from "../../../components/Modal";
@@ -112,13 +121,19 @@ const ClinicsOverview = () => {
               >
                 Branch Performance
               </Button>
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={openCreateModal}
-              >
-                New Clinic
-              </Button>
+              <Tooltip title={clinicLimitReached(data.clinics.length) ? clinicLimitMessage() : ""}>
+                {/* span: a disabled button cannot show a tooltip by itself */}
+                <span>
+                  <Button
+                    variant="contained"
+                    startIcon={<AddIcon />}
+                    onClick={openCreateModal}
+                    disabled={clinicLimitReached(data.clinics.length)}
+                  >
+                    New Clinic
+                  </Button>
+                </span>
+              </Tooltip>
             </Stack>
           }
         />
@@ -152,36 +167,29 @@ const ClinicsOverview = () => {
             ))}
           </Grid>
 
+          {/* Totals of every clinic, in the same cards as the main dashboard. */}
           <Grid
             container
-            spacing={2}
+            spacing={3}
             mb={3}
           >
-            {figures.slice(0, 5).map(({ field, headerName }) => (
+            {[
+              ["Total Revenue", data.totals.revenue, <RevenueIcon />, cyan[500]],
+              ["Total Expenses", data.totals.expenses, <ExpensesIcon />, red[500]],
+              ["Net Profit", data.totals.net, <NetProfitIcon />, data.totals.net >= 0 ? teal[500] : orange[500]],
+              ["Pending Bills", data.totals.pending_bills, <PendingIcon />, orange[500]],
+              ["Patients Seen", data.totals.patients_seen, <PatientsIcon />, blue[500]],
+            ].map(([title, value, icon, color]) => (
               <Grid
-                item
-                md
-                sm={6}
-                xs={12}
-                key={field}
+                size={{ xs: 12, sm: 6, md: 2.4 }}
+                key={title}
               >
-                <Card variant="outlined">
-                  <CardContent>
-                    <Typography
-                      variant="body2"
-                      color="textSecondary"
-                    >
-                      {headerName}, all clinics
-                    </Typography>
-                    <Typography
-                      variant="h6"
-                      fontWeight={700}
-                      color={data.totals[field] < 0 ? "error" : "textPrimary"}
-                    >
-                      {signedNumber(data.totals[field])}
-                    </Typography>
-                  </CardContent>
-                </Card>
+                <InfoCard
+                  title={title}
+                  count={signedNumber(value || 0)}
+                  icon={icon}
+                  color={color}
+                />
               </Grid>
             ))}
           </Grid>

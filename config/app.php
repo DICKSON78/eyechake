@@ -31,6 +31,14 @@ return [
     'env' => env('APP_ENV', 'production'),
 
     /*
+    | Most clinics (branches) the system may hold, inactive ones included.
+    | Set MAX_CLINICS to change it; 0 means no limit. In production it is 2
+    | by default (the main clinic and one branch): more branches are added
+    | by the system provider on request.
+    */
+    'max_clinics' => (int) env('MAX_CLINICS', env('APP_ENV', 'production') === 'production' ? 2 : 0),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------

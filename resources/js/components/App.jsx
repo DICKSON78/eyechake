@@ -17,6 +17,7 @@ import darkTheme from "../themes/dark";
 import navigationFix from "../utils/navigationFix";
 
 import AuthLayout from "../layouts/Auth";
+import SystemPreloader from "./SystemPreloader";
 import DefaultLayout from "../layouts/Default";
 import Login from "../pages/auth/Login";
 import RoleBasedDashboard from "./RoleBasedDashboard";
@@ -67,8 +68,10 @@ import Appointment from "../pages/appointments/Appointment";
 const App = () => {
   console.log('App component initializing...');
 
+  // The dark-mode switch was removed from the top bar: always light now,
+  // so nobody stays stuck in a dark mode they can no longer turn off.
   const [themeMode, setThemeMode] = useState(
-    window.localStorage.getItem("theme_mode") || "light"
+    (window.localStorage.removeItem("theme_mode"), "light")
   );
 
   const theme = useMemo(() => {
@@ -250,35 +253,35 @@ const App = () => {
                       <Route path="dashboard" element={<RoleBasedDashboard user={user} setSmsBalance={setSmsBalance} />} />
                       <Route path="dashboard/sales-expenses" element={<SalesExpenses />} />
                       <Route path="dashboard/patient-registration" element={<PatientRegistration />} />
-                      <Route path="reception/*" element={<Suspense fallback={<div>Loading...</div>}><ReceptionRoutes /></Suspense>} />
-                      <Route path="payment-center/*" element={<Suspense fallback={<div>Loading...</div>}><PaymentCenterRoutes /></Suspense>} />
-                      <Route path="consultation-room/*" element={<Suspense fallback={<div>Loading...</div>}><ConsultationRoomRoutes /></Suspense>} />
-                      <Route path="patient-records/*" element={<Suspense fallback={<div>Loading...</div>}><PatientRecordsRoutes /></Suspense>} />
-                      <Route path="sales-center/*" element={<Suspense fallback={<div>Loading...</div>}><SalesCenterRoutes /></Suspense>} />
-                      <Route path="sales-management/*" element={<Suspense fallback={<div>Loading...</div>}><SalesManagementRoutes /></Suspense>} />
-                      <Route path="optician-center/*" element={<Suspense fallback={<div>Loading...</div>}><OpticianCenterRoutes /></Suspense>} />
-                      <Route path="medicine-center/*" element={<Suspense fallback={<div>Loading...</div>}><MedicineCenterRoutes /></Suspense>} />
-                      <Route path="pharmacy/*" element={<Suspense fallback={<div>Loading...</div>}><MedicineCenterRoutes /></Suspense>} />
-                      <Route path="procedure-room/*" element={<Suspense fallback={<div>Loading...</div>}><ProcedureRoomRoutes /></Suspense>} />
+                      <Route path="reception/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><ReceptionRoutes /></Suspense>} />
+                      <Route path="payment-center/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><PaymentCenterRoutes /></Suspense>} />
+                      <Route path="consultation-room/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><ConsultationRoomRoutes /></Suspense>} />
+                      <Route path="patient-records/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><PatientRecordsRoutes /></Suspense>} />
+                      <Route path="sales-center/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><SalesCenterRoutes /></Suspense>} />
+                      <Route path="sales-management/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><SalesManagementRoutes /></Suspense>} />
+                      <Route path="optician-center/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><OpticianCenterRoutes /></Suspense>} />
+                      <Route path="medicine-center/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><MedicineCenterRoutes /></Suspense>} />
+                      <Route path="pharmacy/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><MedicineCenterRoutes /></Suspense>} />
+                      <Route path="procedure-room/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><ProcedureRoomRoutes /></Suspense>} />
                       <Route
                         path="dispensing/*"
-                        element={<Suspense fallback={<div>Loading...</div>}><DispensingMainRoutes /></Suspense>}
+                        element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><DispensingMainRoutes /></Suspense>}
                       />
                       <Route
                         path="other-dispensing/*"
-                        element={<Suspense fallback={<div>Loading...</div>}><OtherDispensingRoutes /></Suspense>}
+                        element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><OtherDispensingRoutes /></Suspense>}
                       />
-                      <Route path="inventory-management/*" element={<Suspense fallback={<div>Loading...</div>}><InventoryManagementRoutes /></Suspense>} />
-                      <Route path="financial-management/*" element={<Suspense fallback={<div>Loading...</div>}><FinancialManagementRoutes /></Suspense>} />
-                      <Route path="marketing/*" element={<Suspense fallback={<div>Loading...</div>}><MarketingRoutes /></Suspense>} />
-                      <Route path="crm-reports/*" element={<Suspense fallback={<div>Loading...</div>}><CRMReportsRoutes /></Suspense>} />
-                      <Route path="optometry-reports/*" element={<Suspense fallback={<div>Loading...</div>}><OptometryReportsRoutes /></Suspense>} />
-                      <Route path="sales-reports/*" element={<Suspense fallback={<div>Loading...</div>}><SalesReportsRoutes /></Suspense>} />
-                      <Route path="user-management/*" element={<Suspense fallback={<div>Loading...</div>}><UserManagementRoutes /></Suspense>} />
-                      <Route path="director/*" element={<Suspense fallback={<div>Loading...</div>}><DirectorRoutes /></Suspense>} />
-                      <Route path="office-calendar/*" element={<Suspense fallback={<div>Loading...</div>}><OfficeCalendarRoutes /></Suspense>} />
-                      <Route path="external-links/*" element={<Suspense fallback={<div>Loading...</div>}><ExternalLinksRoutes /></Suspense>} />
-                      <Route path="settings/*" element={<Suspense fallback={<div>Loading...</div>}><SettingsRoutes /></Suspense>} />
+                      <Route path="inventory-management/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><InventoryManagementRoutes /></Suspense>} />
+                      <Route path="financial-management/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><FinancialManagementRoutes /></Suspense>} />
+                      <Route path="marketing/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><MarketingRoutes /></Suspense>} />
+                      <Route path="crm-reports/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><CRMReportsRoutes /></Suspense>} />
+                      <Route path="optometry-reports/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><OptometryReportsRoutes /></Suspense>} />
+                      <Route path="sales-reports/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><SalesReportsRoutes /></Suspense>} />
+                      <Route path="user-management/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><UserManagementRoutes /></Suspense>} />
+                      <Route path="director/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><DirectorRoutes /></Suspense>} />
+                      <Route path="office-calendar/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><OfficeCalendarRoutes /></Suspense>} />
+                      <Route path="external-links/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><ExternalLinksRoutes /></Suspense>} />
+                      <Route path="settings/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><SettingsRoutes /></Suspense>} />
                       {/* Catch-all route for unmatched paths - redirect to dashboard */}
                       <Route
                         path="*"

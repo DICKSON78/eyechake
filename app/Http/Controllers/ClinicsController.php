@@ -57,6 +57,14 @@ class ClinicsController extends Controller
             'copy_from_clinic_id' => 'nullable|integer|min:0',
         ]);
 
+        $max = (int) config('app.max_clinics');
+        if ($max > 0 && Clinic::count() >= $max) {
+            return $this->sendError(
+                "You have reached the limit of {$max} branches. To add another branch, contact your system provider.",
+                Response::HTTP_UNPROCESSABLE_ENTITY
+            );
+        }
+
         $source = $request->copy_from_clinic_id ? Clinic::findOrFail($request->copy_from_clinic_id) : null;
         unset($input['copy_from_clinic_id']);
 

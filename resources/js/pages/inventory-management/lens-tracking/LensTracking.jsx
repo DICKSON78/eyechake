@@ -30,6 +30,8 @@ import ChartWrapper from "../../../components/ChartWrapper";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import VisibilitySectionIcon from "@mui/icons-material/VisibilityRounded";
 const LensTracking = () => {
   const addToast = useToast();
   const theme = useTheme();
@@ -159,10 +161,10 @@ const LensTracking = () => {
       />
 
       {/* Summary Cards Section */}
-      <Grid
+      <DashboardSection title="Lens Overview" icon={<VisibilitySectionIcon />}>
+        <Grid
         container
         spacing={{ xs: 2, sm: 2, md: 3 }}
-        sx={{ mb: 4 }}
       >
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <InfoCard
@@ -192,6 +194,7 @@ const LensTracking = () => {
           />
         </Grid>
       </Grid>
+      </DashboardSection>
 
       {/* Sales Trends Chart */}
       <Grid
@@ -233,7 +236,7 @@ const LensTracking = () => {
             <Tabs
               value={activeTab}
               onChange={(e, newValue) => setActiveTab(newValue)}
-              sx={{ borderBottom: 1, borderColor: "divider", px: 2 }}
+              sx={{ borderBottom: 1, borderColor: "divider", px: 2, py: 1.5 }}
             >
               <Tab label="Fast-Moving Lenses" icon={<FastMovingIcon />} iconPosition="start" />
               <Tab label="In Stock Lenses" icon={<InStockIcon />} iconPosition="start" />

@@ -58,6 +58,8 @@ import SpreadsheetReport from "../../../components/reports/SpreadsheetReport";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, formatDateForDb, getWeekStartDate, getWeekEndDate } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import VisibilitySectionIcon from "@mui/icons-material/VisibilityRounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const addToast = useToast();
@@ -209,10 +211,10 @@ const Dashboard = () => {
       </Card>
       {!loading && data ? (
         <React.Fragment>
-          <Grid
+          <DashboardSection title="Optician Overview" icon={<VisibilitySectionIcon />}>
+            <Grid
             container
             spacing={{ xs: 2, sm: 2, md: 3 }}
-            sx={{ mb: 4 }}
           >
             <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
               <InfoCard
@@ -287,23 +289,13 @@ const Dashboard = () => {
               />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           {/* Lens Cards Section */}
-          <Typography
-            variant="h6"
-            sx={{
-              fontWeight: 600,
-              mb: 2,
-              mt: 4,
-              color: theme.palette.text.primary,
-            }}
-          >
-            Lens Dispensing Summary
-          </Typography>
-          <Grid
+          <DashboardSection title="Lens Dispensing Summary" icon={<VisibilitySectionIcon />}>
+            <Grid
             container
             spacing={{ xs: 2, sm: 2, md: 3 }}
-            sx={{ mb: 4 }}
           >
             <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
               <InfoCard
@@ -333,8 +325,10 @@ const Dashboard = () => {
               />
             </Grid>
           </Grid>
+          </DashboardSection>
 
-          <Grid
+          <DashboardSection title="Spectacles" icon={<VisibilitySectionIcon />}>
+            <Grid
             container
             spacing={{ xs: 2, sm: 2, md: 3 }}
             justifyContent="stretch"
@@ -379,6 +373,7 @@ const Dashboard = () => {
               />
             </Grid>
           </Grid>
+          </DashboardSection>
 
 
         </React.Fragment>

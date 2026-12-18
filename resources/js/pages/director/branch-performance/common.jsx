@@ -44,7 +44,28 @@ export const percent = (value) =>
 
 export const startOfMonth = () =>
   new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+const startOfWeek = () => {
+  const now = new Date();
+  const monday = (now.getDay() + 6) % 7; // weeks start on Monday
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - monday);
+};
+
+const ymd = (d) => {
+  const date = d ? new Date(d) : null;
+  return date && !isNaN(date)
+    ? `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`
+    : "";
+};
+
+/** The label of the quick range matching the chosen dates, if any. */
+export const activeRange = (start, end) =>
+  (RANGES.find(([, range]) => {
+    const [s, e] = range();
+    return ymd(s) === ymd(start) && ymd(e) === ymd(end);
+  }) || [null])[0];
+
 export const RANGES = [
+  ["This week", () => [startOfWeek(), new Date()]],
   ["This month", () => [startOfMonth(), new Date()]],
   [
     "Last month",

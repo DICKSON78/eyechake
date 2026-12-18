@@ -39,6 +39,8 @@ import { formatError, numberFormat, getWeekStartDate, getWeekEndDate } from "../
 // ✅ IMPORT hasPrivilege
 import { hasPrivilege, isAdmin } from "../../../helpers/privileges";
 
+import DashboardSection from "../../../components/DashboardSection";
+import MedicalServicesSectionIcon from "@mui/icons-material/MedicalServicesRounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const addToast = useToast();
@@ -231,10 +233,10 @@ const Dashboard = () => {
 
       {(!loading && data) ? (
         <React.Fragment>
-          <Grid
+          <DashboardSection title="Consultation Room Overview" icon={<MedicalServicesSectionIcon />}>
+            <Grid
             container
             spacing={{ xs: 2, sm: 2, md: 3 }}
-            sx={{ mb: 4 }}
           >
             <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
               <InfoCard
@@ -282,6 +284,7 @@ const Dashboard = () => {
               />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           <Grid
             container

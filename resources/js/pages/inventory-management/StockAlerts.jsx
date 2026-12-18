@@ -640,7 +640,7 @@ const StockAlerts = () => {
             </Grid>
 
           {/* Tabs */}
-          <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+          <Box sx={{ mb: 2 }}>
             <Tabs value={activeTab} onChange={(e, newValue) => setActiveTab(newValue)}>
               {tabs.map((tab, index) => (
                 <Tab
@@ -666,12 +666,6 @@ const StockAlerts = () => {
                       )}
                     </Box>
                   }
-                  sx={{
-                    minHeight: '48px',
-                    '&.Mui-selected': {
-                      backgroundColor: 'action.selected',
-                    }
-                  }}
                 />
               ))}
             </Tabs>

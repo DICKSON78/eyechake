@@ -44,6 +44,7 @@ import {
 import { useTheme } from "@mui/material/styles";
 
 import Page from "../../../components/Page";
+import InfoCard from "../../dashboard/InfoCard";
 import OptometryDepartmentReportCard from "../../../components/reports/OptometryDepartmentReportCard";
 import ChartWrapper from "../../../components/ChartWrapper";
 import { useFetch, useToast } from "../../../hooks";
@@ -242,332 +243,50 @@ const Dashboard = () => {
       {!loading && data ? (
         <React.Fragment>
 
-          {/* Stock Alerts Cards */}
-          <Grid container spacing={2} sx={{ mb: 3 }}>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/medicine-center/medicines')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Total Medicine
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={blue[600]}>
-                        {numberFormat(data.summary?.total_medicine_items || 0)}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: blue[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <MedicineIcon sx={{ fontSize: 32, color: blue[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/medicine-center/medicine-alerts')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Expired Items
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={red[600]}>
-                        {numberFormat(data.statistics?.stock_alerts?.expired_count || data.summary?.expired_medicines || 0)}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: red[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <ExpiredIcon sx={{ fontSize: 32, color: red[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/medicine-center/medicine-alerts')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Expiring Soon
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={orange[600]}>
-                        {numberFormat(data.statistics?.stock_alerts?.expiring_soon_count || data.summary?.expiring_soon_medicines || 0)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        Within 90 days
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: orange[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <ExpiringIcon sx={{ fontSize: 32, color: orange[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/medicine-center/medicine-alerts')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Out of Stock
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={red[600]}>
-                        {numberFormat(data.statistics?.stock_alerts?.out_of_stock_count || data.summary?.low_stock_medicines || 0)}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: red[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <WarningIcon sx={{ fontSize: 32, color: red[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
-
-          {/* Dispensing Dashboard Cards */}
-          <CardHeader
-            title="Dispensing Overview"
-            titleTypographyProps={{
-              variant: "h6",
-              fontWeight: 600,
-            }}
-            sx={{
-              p: 0,
-              mb: 2,
-              mt: 3,
-            }}
-          />
-          <Grid container spacing={2} sx={{ mb: 3 }}>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/dispensing/reports/items-dispensed')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Total Dispensed
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={green[600]}>
-                        {numberFormat(data.summary?.total_medicines_dispensed || 0)}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: green[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <CompletedIcon sx={{ fontSize: 32, color: green[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/pharmacy/dispensing-requests')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Pending Requests
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={orange[600]}>
-                        {numberFormat(data.summary?.pending_medicines || 0)}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: orange[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <PendingIcon sx={{ fontSize: 32, color: orange[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/dispensing/reports/items-dispensed')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Completed Today
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={cyan[600]}>
-                        0
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: cyan[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <CompletedIcon sx={{ fontSize: 32, color: cyan[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card 
-                elevation={2}
-                sx={{ 
-                  cursor: 'pointer',
-                  '&:hover': { 
-                    boxShadow: 4,
-                    transform: 'translateY(-2px)',
-                  },
-                  transition: 'all 0.3s ease',
-                }}
-                onClick={() => navigate('/dispensing/reports/items-dispensed')}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Items Dispensed
-                      </Typography>
-                      <Typography variant="h4" fontWeight="bold" color={purple[600]}>
-                        {numberFormat(data.summary?.total_medicine_items || 0)}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ 
-                      width: 64, 
-                      height: 64, 
-                      borderRadius: '50%', 
-                      bgcolor: purple[50],
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      <DispensedIcon sx={{ fontSize: 32, color: purple[600] }} />
-                    </Box>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+          {[
+            {
+              title: "Medicine Stock",
+              icon: <MedicineIcon />,
+              cards: [
+                ["Total Medicine", data.summary?.total_medicine_items, <MedicineIcon />, blue[500], "/medicine-center/medicines"],
+                ["Expired Items", data.statistics?.stock_alerts?.expired_count ?? data.summary?.expired_medicines, <ExpiredIcon />, red[500], "/medicine-center/medicine-alerts"],
+                ["Expiring Soon (90 days)", data.statistics?.stock_alerts?.expiring_soon_count ?? data.summary?.expiring_soon_medicines, <ExpiringIcon />, orange[500], "/medicine-center/medicine-alerts"],
+                ["Out of Stock", data.statistics?.stock_alerts?.out_of_stock_count ?? data.summary?.low_stock_medicines, <WarningIcon />, pink[500], "/medicine-center/medicine-alerts"],
+              ],
+            },
+            {
+              title: "Dispensing",
+              icon: <DispensedIcon />,
+              cards: [
+                ["Total Dispensed", data.summary?.total_medicines_dispensed, <CompletedIcon />, green[500], "/dispensing/reports/items-dispensed"],
+                ["Pending Requests", data.summary?.pending_medicines, <PendingIcon />, orange[500], "/pharmacy/dispensing-requests"],
+              ],
+            },
+          ].map((group) => (
+            <Card key={group.title} sx={{ mb: 4, boxShadow: "0 2px 12px rgba(0,0,0,0.08)", borderRadius: 2 }}>
+              <CardContent>
+                <Typography
+                  variant="h6"
+                  sx={{ fontWeight: 600, mb: 3, display: "flex", alignItems: "center", gap: 1 }}
+                >
+                  {group.icon} {group.title}
+                </Typography>
+                <Grid container spacing={3}>
+                  {group.cards.map(([title, value, icon, color, path]) => (
+                    <Grid size={{ xs: 12, sm: 6, md: 3 }} key={title}>
+                      <InfoCard
+                        title={title}
+                        count={numberFormat(value || 0)}
+                        icon={icon}
+                        color={color}
+                        onClick={() => navigate(path)}
+                      />
+                    </Grid>
+                  ))}
+                </Grid>
+              </CardContent>
+            </Card>
+          ))}
 
           {/* Charts Row */}
           <Grid container spacing={3} sx={{ mb: 3 }}>

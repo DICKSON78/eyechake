@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
   Button,
-  ButtonGroup,
+  ToggleButton,
+  ToggleButtonGroup,
   Card,
   CardContent,
   CardHeader,
@@ -51,6 +52,7 @@ import {
   percent,
   startOfMonth,
   RANGES,
+  activeRange,
   Change,
   Section,
   TwoLines,
@@ -508,24 +510,27 @@ const BranchPerformance = () => {
                 onChange={(value) => setParams({ ...params, branch_id: value ?? "all" })}
               />
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <ButtonGroup
+            <Grid size={{ xs: 12 }}>
+              {/* The selected range stays highlighted; none is when dates are picked by hand. */}
+              <ToggleButtonGroup
+                exclusive
                 size="small"
-                variant="outlined"
-                sx={{ mt: { md: 3 }, flexWrap: "wrap" }}
+                color="primary"
+                value={activeRange(params.start_date, params.end_date)}
+                onChange={(event, label) => {
+                  const match = RANGES.find(([l]) => l === label);
+                  if (!match) return; // clicking the active one keeps it
+                  const [start_date, end_date] = match[1]();
+                  setParams({ ...params, start_date, end_date });
+                }}
+                sx={{ flexWrap: "wrap" }}
               >
-                {RANGES.map(([label, range]) => (
-                  <Button
-                    key={label}
-                    onClick={() => {
-                      const [start_date, end_date] = range();
-                      setParams({ ...params, start_date, end_date });
-                    }}
-                  >
+                {RANGES.map(([label]) => (
+                  <ToggleButton key={label} value={label}>
                     {label}
-                  </Button>
+                  </ToggleButton>
                 ))}
-              </ButtonGroup>
+              </ToggleButtonGroup>
             </Grid>
           </Grid>
           {periodText ? (

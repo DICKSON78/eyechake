@@ -10,7 +10,7 @@ const ResearchPlanDetails = ({ item, modal }) => {
     <React.Fragment>
       <CardContent>
         <Descriptions
-          columns={1}
+          columns={2}
           items={[
             { label: "Title", value: item.title },
             { label: "Overview", value: item.overview },
@@ -22,7 +22,7 @@ const ResearchPlanDetails = ({ item, modal }) => {
             { label: "Timeline", value: item.timeline },
             { label: "Budget", value: item.budget },
           ]}
-          containerProps={{ variant: "outlined", sx: { p: 2 } }}
+          containerProps={{ sx: { py: 1 } }}
         />
       </CardContent>
       <CardActions>

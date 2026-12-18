@@ -28,7 +28,6 @@ class Appointment extends Model
 
     protected $casts = [
         'preferred_date' => 'date',
-        'preferred_time' => 'datetime',
         'replied_at' => 'datetime',
     ];
 
@@ -41,5 +40,13 @@ class Appointment extends Model
     {
         return trim($this->first_name . ' ' . $this->last_name);
     }
-}
 
+    /**
+     * The column is a time of day. Read as a datetime it became today's date in UTC
+     * ("2026-12-18 07:00:00" for 10:00), which also went into the SMS and emails.
+     */
+    public function getPreferredTimeAttribute($value): ?string
+    {
+        return $value ? substr($value, 0, 5) : null;
+    }
+}

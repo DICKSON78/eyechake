@@ -52,6 +52,8 @@ import { useFetch, useToast } from "../../../hooks";
 import usePrivilege from "../../../hooks/usePrivilege";
 import { formatError, numberFormat, formatDateForDb, getWeekStartDate } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import PeopleSectionIcon from "@mui/icons-material/PeopleRounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const addToast = useToast();
@@ -208,7 +210,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!loading) {
+      if (!loading && !document.hidden) {
         handleFetch();
       }
     }, 30000);
@@ -301,7 +303,8 @@ const Dashboard = () => {
       />
       {!loading && data ? (
         <React.Fragment>
-          <Grid container spacing={{ xs: 2, sm: 2, md: 3 }} sx={{ mb: 4 }}>
+          <DashboardSection title="Reception Overview" icon={<PeopleSectionIcon />}>
+            <Grid container spacing={{ xs: 2, sm: 2, md: 3 }}>
             <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
               <InfoCard
                 title="Clients Sent to Doctor"
@@ -381,6 +384,7 @@ const Dashboard = () => {
             </Grid>
             */}
           </Grid>
+          </DashboardSection>
 
           <Grid container spacing={{ xs: 2, sm: 2, md: 3 }} sx={{ mt: 2 }}>
             <Grid size={{ xs: 12, md: 6 }}>

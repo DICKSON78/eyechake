@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardHeader,
   Chip,
   Divider,
   Grid,
@@ -13,21 +12,9 @@ import {
   Stack,
   Tooltip,
   Typography,
-  Avatar,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  CircularProgress,
 } from "@mui/material";
 import {
   EventNoteRounded as CalendarIcon,
-  PersonRounded as PersonIcon,
-  PhoneRounded as PhoneIcon,
-  EmailRounded as EmailIcon,
   VisibilityRounded as ViewIcon,
   RefreshRounded as RefreshIcon,
   StarRounded as VipIcon,
@@ -35,20 +22,31 @@ import {
   VolunteerActivismRounded as OutreachIcon,
   CheckCircleRounded as CheckInIcon,
   WarningRounded as OverdueIcon,
+  PersonRounded as PersonIcon,
+  PhoneRounded as PhoneIcon,
+  EmailRounded as EmailIcon,
+  PaymentsRounded as PaymentIcon,
+  MedicalServicesRounded as DoctorIcon,
+  HistoryRounded as HistoryIcon,
+  SickRounded as ComplaintIcon,
+  StickyNote2Rounded as NotesIcon,
   TodayRounded as TodayIcon,
 } from "@mui/icons-material";
-import { orange, red, green, blue, purple, cyan, pink } from "@mui/material/colors";
-import { useTheme } from "@mui/material/styles";
+import { orange, red, green, blue } from "@mui/material/colors";
 
-import Page from "../../../components/Page";
+import Page, { Header as PageHeader } from "../../../components/Page";
+import Table from "../../../components/Table";
+import InfoCard from "../../dashboard/InfoCard";
+import DetailsView from "../../../components/DetailsView";
 import Modal from "../../../components/Modal";
 import { useFetch, useToast } from "../../../hooks";
-import { formatError, formatDate } from "../../../helpers";
+import { formatError, numberFormat } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import EventSectionIcon from "@mui/icons-material/EventRounded";
 const PatientsToReturn = () => {
   const navigate = useNavigate();
   const addToast = useToast();
-  const theme = useTheme();
   const modalRef = useRef();
 
   const [params, setParams] = useState({
@@ -93,120 +91,63 @@ const PatientsToReturn = () => {
   };
 
   const handleViewDetails = (patient) => {
+    const status = getStatusColor(patient.status);
     const patientDetails = (
-      <Box sx={{ p: 2 }}>
-        <Typography variant="h6" gutterBottom fontWeight="bold">
-          Patient Details
-        </Typography>
-        <Divider sx={{ mb: 2 }} />
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Patient Name
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.patient_name || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Patient Number
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              #{patient.patient_number || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Phone Number
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.phone || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Email
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.email || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Gender & Age
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.gender || "N/A"} {patient.age ? `• Age: ${patient.age}` : ""}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Payment Mode
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.payment_mode || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Doctor
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.doctor || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Last Visit
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.consultation_date_display || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Typography variant="caption" color="text.secondary">
-              Return Date
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.to_return_date_display || patient.date_display || "N/A"}
-            </Typography>
-          </Grid>
-          {patient.chief_complaint && (
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="caption" color="text.secondary">
-                Chief Complaint
-              </Typography>
-              <Typography variant="body2" sx={{ mt: 0.5 }}>
-                {patient.chief_complaint}
-              </Typography>
-            </Grid>
-          )}
-          {patient.remarks && (
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="caption" color="text.secondary">
-                Notes
-              </Typography>
-              <Typography variant="body2" sx={{ mt: 0.5, fontStyle: "italic" }}>
-                {patient.remarks}
-              </Typography>
-            </Grid>
-          )}
-          <Grid size={{ xs: 12 }}>
-            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-              {patient.is_vip && (
-                <Chip icon={<VipIcon />} label="VIP" color="warning" size="small" />
-              )}
-              {patient.is_businessperson && (
-                <Chip icon={<BusinessIcon />} label="Business" color="warning" size="small" />
-              )}
-              {patient.is_outreach && (
-                <Chip icon={<OutreachIcon />} label="Outreach" color="success" size="small" />
-              )}
-            </Stack>
-          </Grid>
-        </Grid>
-      </Box>
+      <DetailsView
+        header={{
+          title: patient.patient_name,
+          subtitle: `Patient #${patient.patient_number || "-"}`,
+          chips: [
+            {
+              label: patient.status === "today" ? "Returns today" : patient.status === "overdue" ? "Overdue" : "Upcoming",
+              color: status.color,
+              icon: status.icon,
+            },
+            ...(patient.is_vip ? [{ label: "VIP", color: "warning", icon: <VipIcon /> }] : []),
+            ...(patient.is_businessperson ? [{ label: "Business", color: "warning", icon: <BusinessIcon /> }] : []),
+            ...(patient.is_outreach ? [{ label: "Outreach", color: "success", icon: <OutreachIcon /> }] : []),
+          ],
+        }}
+        sections={[
+          {
+            title: "Contact",
+            items: [
+              { label: "Phone Number", value: patient.phone, icon: <PhoneIcon /> },
+              { label: "Email", value: patient.email, icon: <EmailIcon /> },
+              {
+                label: "Gender & Age",
+                value: [patient.gender, patient.age ? `${patient.age} years` : null].filter(Boolean).join(" · "),
+                icon: <PersonIcon />,
+              },
+              { label: "Payment Mode", value: patient.payment_mode, icon: <PaymentIcon /> },
+            ],
+          },
+          {
+            title: "Visit",
+            items: [
+              { label: "Doctor", value: patient.doctor, icon: <DoctorIcon /> },
+              { label: "Last Visit", value: patient.consultation_date_display, icon: <HistoryIcon /> },
+              {
+                label: "Return Date",
+                value: patient.to_return_date_display || [patient.returnDay, patient.returnDate].filter(Boolean).join(", "),
+                icon: <CalendarIcon />,
+              },
+              { label: "Chief Complaint", value: patient.chief_complaint, icon: <ComplaintIcon />, wide: true, hidden: !patient.chief_complaint },
+              { label: "Notes", value: patient.remarks, icon: <NotesIcon />, wide: true, hidden: !patient.remarks },
+            ],
+          },
+        ]}
+        footer={
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            <Button variant="outlined" startIcon={<ViewIcon />} onClick={() => { modalRef.current.close(); handleViewRecord(patient.patient_id); }}>
+              Patient File
+            </Button>
+            <Button variant="contained" startIcon={<CheckInIcon />} onClick={() => { modalRef.current.close(); handleCheckIn(patient.patient_id); }}>
+              Check In
+            </Button>
+          </Stack>
+        }
+      />
     );
 
     modalRef.current.open("Patient Details", patientDetails, "md");
@@ -251,237 +192,112 @@ const PatientsToReturn = () => {
         { title: "Patients Scheduled to Return" },
       ]}
     >
-      <Grid container spacing={3}>
-        {/* Summary Cards - Design tu imeboreshwa, data inabaki vile vile */}
-        <Grid size={{ xs: 12 }}>
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ p: 3 }}>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Box>
-                      <Typography variant="h3" sx={{ fontWeight: 700, color: blue[700], lineHeight: 1.2 }}>
-                        {data.summary?.total || 0}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 500, mt: 0.5 }}>
-                        Total This Week
-                      </Typography>
-                    </Box>
-                    <Avatar sx={{ bgcolor: blue[500], width: 56, height: 56 }}>
-                      <CalendarIcon sx={{ fontSize: 28 }} />
-                    </Avatar>
-                  </Stack>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ p: 3 }}>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Box>
-                      <Typography variant="h3" sx={{ fontWeight: 700, color: orange[700], lineHeight: 1.2 }}>
-                        {data.summary?.today || 0}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 500, mt: 0.5 }}>
-                        Returning Today
-                      </Typography>
-                    </Box>
-                    <Avatar sx={{ bgcolor: orange[500], width: 56, height: 56 }}>
-                      <TodayIcon sx={{ fontSize: 28 }} />
-                    </Avatar>
-                  </Stack>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ p: 3 }}>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Box>
-                      <Typography variant="h3" sx={{ fontWeight: 700, color: red[700], lineHeight: 1.2 }}>
-                        {data.summary?.overdue || 0}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 500, mt: 0.5 }}>
-                        Overdue
-                      </Typography>
-                    </Box>
-                    <Avatar sx={{ bgcolor: red[500], width: 56, height: 56 }}>
-                      <OverdueIcon sx={{ fontSize: 28 }} />
-                    </Avatar>
-                  </Stack>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ p: 3 }}>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Box>
-                      <Typography variant="h3" sx={{ fontWeight: 700, color: green[700], lineHeight: 1.2 }}>
-                        {data.summary?.this_week || 0}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 500, mt: 0.5 }}>
-                        Days This Week
-                      </Typography>
-                    </Box>
-                    <Avatar sx={{ bgcolor: green[500], width: 56, height: 56 }}>
-                      <CalendarIcon sx={{ fontSize: 28 }} />
-                    </Avatar>
-                  </Stack>
-                </CardContent>
-              </Card>
-            </Grid>
+      {/* Same cards as the main dashboard. */}
+      <DashboardSection title="This Week" icon={<EventSectionIcon />}>
+        <Grid container spacing={3} mb={3}>
+        {[
+          ["Total This Week", data.summary?.total, <CalendarIcon />, blue[500]],
+          ["Returning Today", data.summary?.today, <TodayIcon />, orange[500]],
+          ["Overdue", data.summary?.overdue, <OverdueIcon />, red[500]],
+          ["Days This Week", data.summary?.this_week, <CalendarIcon />, green[500]],
+        ].map(([title, value, icon, color]) => (
+          <Grid size={{ xs: 12, sm: 6, md: 3 }} key={title}>
+            <InfoCard title={title} count={numberFormat(value || 0)} icon={icon} color={color} />
           </Grid>
-        </Grid>
-
-        {/* Patients Table - Design imeboreshwa, data inabaki vile vile */}
-        <Grid size={{ xs: 12 }}>
-          <Card>
-            <CardHeader
-              title="Patients Scheduled to Return This Week"
-              titleTypographyProps={{
-                variant: "h5",
-                fontWeight: 600,
-              }}
-              action={
-                <Tooltip title="Refresh">
-                  <IconButton onClick={handleFetch} disabled={loading}>
-                    <RefreshIcon />
-                  </IconButton>
-                </Tooltip>
-              }
-              sx={{ 
-                '& .MuiCardHeader-action': { 
-                  alignSelf: 'center',
-                  mr: 1 
-                } 
-              }}
-            />
-            <Divider />
-            <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-              {loading ? (
-                <Box sx={{ p: 4, textAlign: "center" }}>
-                  <CircularProgress />
-                </Box>
-              ) : sortedPatients.length > 0 ? (
-                <TableContainer>
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.50' }}>Patient Name</TableCell>
-                        <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.50' }}>Phone</TableCell>
-                        <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.50' }}>Return Date</TableCell>
-                        <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.50' }}>Status</TableCell>
-                        <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.50' }} align="center">Actions</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {sortedPatients.map((patient, index) => {
-                        const statusColors = getStatusColor(patient.status);
-                        return (
-                          <TableRow
-                            key={index}
-                            hover
-                            sx={{
-                              '&:last-child td, &:last-child th': { border: 0 },
-                              '&:hover': {
-                                bgcolor: 'action.hover',
-                              },
-                            }}
-                          >
-                            <TableCell>
-                              <Stack direction="row" alignItems="center" spacing={1.5}>
-                                <Avatar sx={{ bgcolor: blue[100], color: blue[700], width: 36, height: 36 }}>
-                                  <PersonIcon sx={{ fontSize: 20 }} />
-                                </Avatar>
-                                <Box>
-                                  <Typography variant="body1" fontWeight="500">
-                                    {patient.patient_name}
-                                  </Typography>
-                                  <Typography variant="caption" color="text.secondary">
-                                    #{patient.patient_number}
-                                  </Typography>
-                                </Box>
-                              </Stack>
-                            </TableCell>
-                            <TableCell>
-                              <Typography variant="body2">{patient.phone || "N/A"}</Typography>
-                            </TableCell>
-                            <TableCell>
-                              <Typography variant="body2" fontWeight="500">
-                                {patient.returnDay}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                {patient.returnDate}
-                              </Typography>
-                            </TableCell>
-                            <TableCell>
-                              <Chip
-                                icon={statusColors.icon}
-                                label={
-                                  patient.status === "today"
-                                    ? "Today"
-                                    : patient.status === "overdue"
-                                    ? "Overdue"
-                                    : "Upcoming"
-                                }
-                                color={statusColors.color}
-                                size="small"
-                                sx={{ 
-                                  fontWeight: 500,
-                                  '& .MuiChip-icon': { 
-                                    fontSize: 16,
-                                    ml: 0.5 
-                                  } 
-                                }}
-                              />
-                            </TableCell>
-                            <TableCell align="center">
-                              <Stack direction="row" spacing={0.5} justifyContent="center">
-                                <Tooltip title="View Details">
-                                  <IconButton
-                                    size="small"
-                                    onClick={() => handleViewDetails(patient)}
-                                    sx={{ 
-                                      color: blue[600],
-                                      '&:hover': { bgcolor: blue[50] }
-                                    }}
-                                  >
-                                    <ViewIcon fontSize="small" />
-                                  </IconButton>
-                                </Tooltip>
-                                <Tooltip title="Check In">
-                                  <IconButton
-                                    size="small"
-                                    onClick={() => handleCheckIn(patient.patient_id)}
-                                    sx={{ 
-                                      color: green[600],
-                                      '&:hover': { bgcolor: green[50] }
-                                    }}
-                                  >
-                                    <CheckInIcon fontSize="small" />
-                                  </IconButton>
-                                </Tooltip>
-                              </Stack>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              ) : (
-                <Box sx={{ p: 4, textAlign: "center" }}>
-                  <CalendarIcon sx={{ fontSize: 64, color: "text.secondary", mb: 2 }} />
-                  <Typography variant="h6" color="text.secondary">
-                    No patients scheduled to return this week
-                  </Typography>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-        </Grid>
+        ))}
       </Grid>
+      </DashboardSection>
+
+      <Card>
+        <PageHeader
+          title="Patients Scheduled to Return This Week"
+          subtitle="Overdue first, then today, then the rest of the week"
+          trailing={
+            <Tooltip title="Refresh">
+              <span>
+                <IconButton onClick={handleFetch} disabled={loading}>
+                  <RefreshIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
+          }
+        />
+        <Divider />
+        <CardContent>
+          <Table
+            loading={loading}
+            items={sortedPatients}
+            hidePaginationFooter
+            noItemsOverlayMessage="No patients scheduled to return this week"
+            columns={[
+              {
+                field: "patient_name",
+                headerName: "Patient Name",
+                renderCell: (patient) => (
+                  <Box>
+                    <Typography variant="body2" fontWeight={500}>
+                      {patient.patient_name}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      #{patient.patient_number}
+                    </Typography>
+                  </Box>
+                ),
+              },
+              {
+                field: "phone",
+                headerName: "Phone",
+                valueGetter: (patient) => patient.phone || "N/A",
+              },
+              {
+                field: "returnDate",
+                headerName: "Return Date",
+                renderCell: (patient) => (
+                  <Box>
+                    <Typography variant="body2">{patient.returnDay}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {patient.returnDate}
+                    </Typography>
+                  </Box>
+                ),
+              },
+              {
+                field: "status",
+                headerName: "Status",
+                renderCell: (patient) => {
+                  const status = getStatusColor(patient.status);
+                  return (
+                    <Chip
+                      icon={status.icon}
+                      label={patient.status === "today" ? "Today" : patient.status === "overdue" ? "Overdue" : "Upcoming"}
+                      color={status.color}
+                      size="small"
+                    />
+                  );
+                },
+              },
+              {
+                field: "actions",
+                headerName: "Actions",
+                renderCell: (patient) => (
+                  <Stack direction="row" spacing={0.5}>
+                    <Tooltip title="View Details">
+                      <IconButton size="small" color="primary" onClick={() => handleViewDetails(patient)}>
+                        <ViewIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title="Check In">
+                      <IconButton size="small" color="success" onClick={() => handleCheckIn(patient.patient_id)}>
+                        <CheckInIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Stack>
+                ),
+              },
+            ]}
+          />
+        </CardContent>
+      </Card>
       <Modal ref={modalRef} />
     </Page>
   );

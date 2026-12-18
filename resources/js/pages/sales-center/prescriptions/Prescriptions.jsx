@@ -36,6 +36,8 @@ import InfoCard from "../../../pages/dashboard/InfoCard";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import ReceiptSectionIcon from "@mui/icons-material/ReceiptRounded";
 const Prescriptions = () => {
   const addToast = useToast();
   const navigate = useNavigate();
@@ -141,10 +143,10 @@ const Prescriptions = () => {
       </Box>
 
       {/* Summary Cards - Matching Director Dashboard Style */}
-      <Grid
+      <DashboardSection title="Pending Prescriptions" icon={<ReceiptSectionIcon />}>
+        <Grid
         container
         spacing={{ xs: 2, sm: 2, md: 3 }}
-        sx={{ mb: 4 }}
       >
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <InfoCard
@@ -179,6 +181,7 @@ const Prescriptions = () => {
           />
         </Grid>
       </Grid>
+      </DashboardSection>
 
       {/* Main Content Card */}
       <Card

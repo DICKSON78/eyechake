@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import {
-  Button,
+  Box,
   Divider,
   ListItemIcon,
   ListItemText,
@@ -9,7 +9,7 @@ import {
   Typography,
 } from "@mui/material";
 import CheckIcon from "@mui/icons-material/CheckRounded";
-import ClinicIcon from "@mui/icons-material/LocalHospitalRounded";
+import ClinicIcon from "@mui/icons-material/ApartmentRounded";
 import ChevronDownIcon from "@mui/icons-material/ExpandMoreRounded";
 import { useNavigate } from "react-router-dom";
 
@@ -24,42 +24,88 @@ const ClinicSwitcher = ({ user }) => {
     return null;
   }
 
+  // Rounded pill with a light border on the navy top bar.
+  const pillSx = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 1,
+    px: 1.5,
+    py: 0.75,
+    border: "1px solid rgba(255, 255, 255, 0.14)",
+    borderRadius: 999,
+    color: "#fff",
+    bgcolor: "rgba(255, 255, 255, 0.08)",
+    fontSize: 12,
+    lineHeight: 1.4,
+    whiteSpace: "nowrap",
+    textTransform: "none",
+    minWidth: 0,
+    mr: 1,
+    "& svg": { fontSize: 16 },
+  };
+
   const name = (
     <Typography
-      variant="body2"
+      component="span"
       fontWeight={600}
       noWrap
-      sx={{ color: "inherit", mx: 0.5, maxWidth: { xs: 110, sm: 220 } }}
+      sx={{ color: "inherit", fontSize: 12, maxWidth: { xs: 110, sm: 200 } }}
     >
       {user.clinic.name}
     </Typography>
   );
 
   if (!canManageClinics(user)) {
-    return name;
+    return (
+      <Box component="span" sx={pillSx} title="Your clinic">
+        <ClinicIcon />
+        {name}
+      </Box>
+    );
   }
 
   const close = () => setAnchorEl(null);
 
   return (
     <React.Fragment>
-      <Button
-        color="inherit"
-        variant="outlined"
-        size="small"
+      <Box
+        component="button"
+        type="button"
         aria-label={`Clinic: ${user.clinic.name}. Change clinic`}
         aria-haspopup="menu"
-        startIcon={<ClinicIcon />}
-        endIcon={<ChevronDownIcon />}
-        sx={{ color: "inherit", borderColor: "currentColor", textTransform: "none" }}
+        title="Active clinic"
         onClick={(event) => setAnchorEl(event.currentTarget)}
+        sx={{
+          ...pillSx,
+          cursor: "pointer",
+          fontFamily: "inherit",
+          transition: "background-color 160ms ease",
+          "&:hover": { bgcolor: "rgba(255, 255, 255, 0.14)" },
+        }}
       >
+        <ClinicIcon />
         {name}
-      </Button>
+        <ChevronDownIcon sx={{ opacity: 0.7 }} />
+      </Box>
       <Menu
         anchorEl={anchorEl}
         open={Boolean(anchorEl)}
         onClose={close}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1.25,
+              minWidth: 240,
+              p: 1,
+              borderRadius: "18px",
+              border: "1px solid #dae2ed",
+              boxShadow: "0px 8px 24px 0px rgba(140, 149, 159, 0.16)",
+              "& .MuiMenuItem-root": { borderRadius: "12px", fontSize: 14 },
+            },
+          },
+        }}
       >
         {(user.clinics || []).map((clinic) => {
           const selected = clinic.id === user.clinic_id;

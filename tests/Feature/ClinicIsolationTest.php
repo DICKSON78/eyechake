@@ -179,6 +179,22 @@ class ClinicIsolationTest extends TestCase
             ->assertForbidden()->assertJsonPath('code', 'INVALID_CLINIC');
     }
 
+    public function test_no_more_clinics_than_the_limit()
+    {
+        // Two clinics exist (A and B). With a limit of 2 a third one is refused,
+        // even when an existing one is made inactive.
+        config(['app.max_clinics' => 2]);
+        $this->as($this->director)->putJson("/api/clinics/{$this->b}", ['status' => 'Inactive'])->assertOk();
+        $this->as($this->director)->postJson('/api/clinics', ['name' => 'Clinic C'])
+            ->assertStatus(422)->assertJsonFragment(['message' => 'You have reached the limit of 2 branches. To add another branch, contact your system provider.']);
+        $this->assertSame(2, Clinic::count());
+        $this->as($this->director)->getJson('/api/auth/user')->assertJsonPath('data.max_clinics', 2);
+
+        config(['app.max_clinics' => 3]);
+        $this->as($this->director)->postJson('/api/clinics', ['name' => 'Clinic C'])->assertOk();
+        $this->assertSame(3, Clinic::count());
+    }
+
     public function test_only_managers_manage_clinics()
     {
         foreach (['/api/clinics', '/api/director/clinics-overview'] as $url) {

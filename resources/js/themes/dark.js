@@ -1,4 +1,5 @@
 import { alpha, createTheme } from "@mui/material/styles";
+import tabOverrides from "./tabs";
 import {
   amber,
   green,
@@ -196,37 +197,13 @@ const theme = createTheme({
         },
       },
     },
-    MuiTabs: {
-      styleOverrides: {
-        root: {
-          minHeight: "auto",
-        },
-        flexContainerVertical: {
-          "& > .MuiTab-root": {
-            borderBottomWidth: 1,
-            borderRadius: "5px 0 0 5px",
-            marginBottom: "8px",
-
-            "&:last-child": {
-              marginBottom: 0,
-            },
-          },
-        },
-      },
-    },
-    MuiTab: {
-      styleOverrides: {
-        root: {
-          textTransform: "none",
-          border: "1px solid #dae2ed",
-          borderBottomWidth: 0,
-          borderRadius: "5px 5px 0 0",
-          marginRight: "8px",
-          backgroundColor: "#fff",
-          minHeight: "auto",
-        },
-      },
-    },
+    // Tabs and toggle buttons: one design for the whole system (see ./tabs.js).
+    ...tabOverrides({
+      border: "#dae2ed",
+      background: "#fff",
+      hover: "rgba(0, 34, 95, 0.04)",
+      radius: "6px",
+    }),
     MuiOutlinedInput: {
       styleOverrides: {
         root: {

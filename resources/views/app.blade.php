@@ -248,6 +248,18 @@
         .noscript-message p {
             font-size: 1.1rem;
         }
+        .system-preloader { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #fafafa; }
+        .system-preloader-card { text-align: center; animation: fadeIn 0.3s ease-out; }
+        .system-preloader-mark { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto; border-radius: 18px; border: 1px solid #dae2ed; background: #fff; box-shadow: 0 8px 24px rgba(140, 149, 159, 0.12); overflow: hidden; animation: preloaderShake 0.7s ease-in-out infinite; }
+        .system-preloader-mark img { width: 64px; height: 64px; object-fit: contain; }
+        @keyframes preloaderShake {
+            0%, 100% { transform: translateX(0) rotate(0); }
+            20% { transform: translateX(-6px) rotate(-2deg); }
+            40% { transform: translateX(6px) rotate(2deg); }
+            60% { transform: translateX(-4px) rotate(-1deg); }
+            80% { transform: translateX(4px) rotate(1deg); }
+        }
+        @media (prefers-reduced-motion: reduce) { .system-preloader-mark { animation: none; } }
     </style>
 </head>
 <body>
@@ -260,7 +272,12 @@
     </div>
 </noscript>
 <div id="root">
-    <!-- Loading container removed per user request -->
+    {{-- Shaking-logo preloader until the app starts (same design as components/SystemPreloader.jsx). --}}
+    <div class="system-preloader" role="status" aria-label="Loading">
+        <div class="system-preloader-card">
+            <div class="system-preloader-mark"><img src="/logo-mark.png" alt=""></div>
+        </div>
+    </div>
 </div>
 </body>
 </html>

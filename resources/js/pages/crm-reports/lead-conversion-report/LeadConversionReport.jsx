@@ -49,6 +49,8 @@ import {
   deepOrange
 } from '@mui/material/colors';
 
+import DashboardSection from "../../../components/DashboardSection";
+import GroupsSectionIcon from "@mui/icons-material/GroupsRounded";
 const RANGES = { '7days': 'Last 7 Days', '30days': 'Last 30 Days', '90days': 'Last 90 Days' };
 
 const LeadConversionReport = () => {
@@ -235,7 +237,8 @@ const LeadConversionReport = () => {
         </Paper>
 
         {/* Summary Cards */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
+        <DashboardSection title="Lead Summary" icon={<GroupsSectionIcon />}>
+          <Grid container spacing={3}>
           <Grid item xs={12} sm={6} md={3}>
             <InfoCard
               title="Total Leads"
@@ -272,6 +275,7 @@ const LeadConversionReport = () => {
             />
           </Grid>
         </Grid>
+        </DashboardSection>
 
         {/* Charts Section - Two charts per row like dashboard */}
         <Grid container spacing={3} sx={{ mb: 4 }}>

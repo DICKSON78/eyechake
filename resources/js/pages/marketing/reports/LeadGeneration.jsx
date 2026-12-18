@@ -17,9 +17,13 @@ import {
 } from "@mui/icons-material";
 
 import Page from "../../../components/Page";
+import InfoCard from "../../dashboard/InfoCard";
+import { blue, cyan, green, orange, purple, red } from "@mui/material/colors";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, hasReportAccess } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import AssessmentSectionIcon from "@mui/icons-material/AssessmentRounded";
 const LeadGeneration = () => {
   const addToast = useToast();
   const navigate = useNavigate();
@@ -97,60 +101,22 @@ const LeadGeneration = () => {
       {!loading && data ? (
         <React.Fragment>
           {/* Summary Cards */}
-          <Grid container spacing={3} sx={{ mb: 3 }}>
+          <DashboardSection title="Lead Summary" icon={<AssessmentSectionIcon />}>
+            <Grid container spacing={3}>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <LeadIcon sx={{ fontSize: 40, color: 'primary.main', mb: 1 }} />
-                  <Typography variant="h4" color="primary">
-                    {numberFormat(data.summary.total_leads || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Leads
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Total Leads" count={<>{numberFormat(data.summary.total_leads || 0)}</>} icon={<LeadIcon />} color={blue[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <GrowthIcon sx={{ fontSize: 40, color: 'success.main', mb: 1 }} />
-                  <Typography variant="h4" color="success.main">
-                    {numberFormat(data.summary.new_leads || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    New Leads
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="New Leads" count={<>{numberFormat(data.summary.new_leads || 0)}</>} icon={<GrowthIcon />} color={green[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <QualityIcon sx={{ fontSize: 40, color: 'info.main', mb: 1 }} />
-                  <Typography variant="h4" color="info.main">
-                    {numberFormat(data.summary.qualified_leads || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Qualified Leads
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Qualified Leads" count={<>{numberFormat(data.summary.qualified_leads || 0)}</>} icon={<QualityIcon />} color={cyan[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <SourceIcon sx={{ fontSize: 40, color: 'warning.main', mb: 1 }} />
-                  <Typography variant="h4" color="warning.main">
-                    {((data.summary.conversion_rate || 0) * 100).toFixed(1)}%
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Conversion Rate
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Conversion Rate" count={<>{((data.summary.conversion_rate || 0) * 100).toFixed(1)}%</>} icon={<SourceIcon />} color={orange[500]} />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           {/* Lead Sources */}
           <Grid container spacing={3}>

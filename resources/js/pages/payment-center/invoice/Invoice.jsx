@@ -10,28 +10,23 @@ import {
   LinearProgress,
   Stack,
   Typography,
-  Paper,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Chip,
-  Container,
 } from "@mui/material";
 import {
   ArrowBack as ArrowBackIcon,
-  Download as DownloadIcon,
-  Business as BusinessIcon,
-  Person as PersonIcon,
   Receipt as ReceiptIcon,
   LocationOn as LocationIcon,
   Phone as PhoneIcon,
   Email as EmailIcon,
+  Badge as BadgeIcon,
 } from "@mui/icons-material";
 
-import Page from "../../../components/Page";
+import Page, { Header as PageHeader } from "../../../components/Page";
 import InvoicePDF from "./InvoicePDF";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat } from "../../../helpers";
@@ -431,498 +426,194 @@ const Invoice = () => {
   }
 
 
+  const patient = invoiceData.patient || {};
+  const clinic = invoiceData.clinic || {};
+  const patientName =
+    patient.full_name ||
+    [patient.first_name, patient.last_name].filter(Boolean).join(" ") ||
+    "Unknown Patient";
+  const paymentMode =
+    invoiceData.items?.[0]?.payment_mode?.name || invoiceData.payment?.mode?.name;
+  const items = (invoiceData.items || []).filter((item) => item && (item.item || item.name));
+
+  const Label = ({ children }) => (
+    <Typography
+      variant="caption"
+      color="text.secondary"
+      fontWeight={600}
+      sx={{ textTransform: "uppercase", letterSpacing: 0.6, display: "block", mb: 1 }}
+    >
+      {children}
+    </Typography>
+  );
+
+  const Line = ({ icon: Icon, children }) =>
+    children ? (
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
+        <Icon sx={{ fontSize: 16, color: "text.disabled" }} />
+        <Typography variant="body2" color="text.secondary">
+          {children}
+        </Typography>
+      </Stack>
+    ) : null;
+
+  const Row = ({ label, value }) => (
+    <Stack direction="row" justifyContent="space-between" spacing={2} sx={{ py: 0.75 }}>
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography variant="body2" fontWeight={500} textAlign="right">
+        {value || "-"}
+      </Typography>
+    </Stack>
+  );
+
   return (
     <Page
       title="Invoice"
       breadcrumbs={[
         { title: "Home" },
         { title: "Cashier" },
-        { title: "Invoice" },
+        { title: "Invoices", to: "/payment-center/invoices" },
+        { title: invoiceNumber },
       ]}
     >
-      <Container maxWidth="lg" sx={{ py: 3 }}>
-        <Card 
-          elevation={0}
-          sx={{ 
-            borderRadius: 3,
-            overflow: 'hidden',
-            border: '1px solid',
-            borderColor: 'divider',
-            backgroundColor: '#ffffff',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
-          }}
-        >
-          {/* Header Section */}
-          <Box
-            sx={{
-              background: 'linear-gradient(135deg, #1976D2 0%, #1565C0 100%)',
-              color: 'white',
-              p: { xs: 2.5, sm: 3, md: 4 },
-              boxShadow: '0 4px 12px rgba(21, 101, 192, 0.3)',
-            }}
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} flexWrap="wrap">
-              <Stack direction="row" alignItems="center" spacing={2}>
-                <Button
-                  startIcon={<ArrowBackIcon />}
-                  onClick={() => navigate(-1)}
-                  variant="outlined"
-                  sx={{
-                    bgcolor: 'rgba(255, 255, 255, 0.2)',
-                    color: 'white',
-                    borderColor: 'rgba(255, 255, 255, 0.3)',
-                    '&:hover': {
-                      bgcolor: 'rgba(255, 255, 255, 0.3)',
-                      borderColor: 'rgba(255, 255, 255, 0.5)',
-                    },
-                  }}
-                >
-                  Back
-                </Button>
-                <Stack direction="row" alignItems="center" spacing={1.5}>
-                  <ReceiptIcon sx={{ fontSize: 32 }} />
-                  <Box>
-                    <Typography variant="h4" fontWeight="bold" sx={{ lineHeight: 1.2 }}>
-                      Invoice {invoiceNumber}
-                    </Typography>
-                    <Typography variant="body2" sx={{ opacity: 0.9, mt: 0.5 }}>
-                      {invoiceDate}
-                    </Typography>
-                  </Box>
-                </Stack>
-              </Stack>
-              {invoiceData?.payment?.id && invoiceData?.items && invoiceData.items.length > 0 && (
+      <Card>
+        <PageHeader
+          title={`Invoice ${invoiceNumber}`}
+          subtitle={invoiceDate}
+          leading={<ReceiptIcon color="primary" />}
+          trailing={
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                startIcon={<ArrowBackIcon />}
+                onClick={() => navigate(-1)}
+              >
+                Back
+              </Button>
+              {items.length > 0 && (
                 <InvoicePDF
                   payment={invoiceData.payment}
                   items={invoiceData.items || []}
-                  patient={invoiceData.patient || { 
-                    full_name: 'Unknown Patient', 
-                    first_name: 'Unknown',
-                    last_name: 'Patient'
-                  }}
+                  patient={
+                    invoiceData.patient || {
+                      full_name: "Unknown Patient",
+                      first_name: "Unknown",
+                      last_name: "Patient",
+                    }
+                  }
                   clinic={invoiceData.clinic}
                 />
               )}
             </Stack>
-          </Box>
+          }
+        />
+        <Divider />
 
-          <CardContent sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
-            {/* Clinic Information */}
-            {invoiceData.clinic && invoiceData.clinic.name && (
-              <Paper
-                elevation={0}
-                sx={{
-                  p: { xs: 2.5, sm: 3 },
-                  mb: 4,
-                  bgcolor: '#f8f9fa',
-                  borderRadius: 2,
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-                }}
-              >
-                <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-                  <BusinessIcon color="primary" />
-                  <Typography variant="h6" fontWeight="bold" color="primary">
-                    {invoiceData.clinic.name || 'Clinic Information'}
-                  </Typography>
-                </Stack>
-                <Grid container spacing={2}>
-                  {invoiceData.clinic.address && (
-                    <Grid item xs={12} sm={6} md={4}>
-                      <Stack direction="row" spacing={1} alignItems="flex-start">
-                        <LocationIcon sx={{ fontSize: 18, color: 'text.secondary', mt: 0.5 }} />
-                        <Box>
-                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                            Address
-                          </Typography>
-                          <Typography variant="body2" fontWeight="500">
-                            {invoiceData.clinic.address}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </Grid>
-                  )}
-                  {invoiceData.clinic.phone && (
-                    <Grid item xs={12} sm={6} md={4}>
-                      <Stack direction="row" spacing={1} alignItems="flex-start">
-                        <PhoneIcon sx={{ fontSize: 18, color: 'text.secondary', mt: 0.5 }} />
-                        <Box>
-                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                            Phone
-                          </Typography>
-                          <Typography variant="body2" fontWeight="500">
-                            {invoiceData.clinic.phone}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </Grid>
-                  )}
-                  {invoiceData.clinic.email && (
-                    <Grid item xs={12} sm={6} md={4}>
-                      <Stack direction="row" spacing={1} alignItems="flex-start">
-                        <EmailIcon sx={{ fontSize: 18, color: 'text.secondary', mt: 0.5 }} />
-                        <Box>
-                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                            Email
-                          </Typography>
-                          <Typography variant="body2" fontWeight="500">
-                            {invoiceData.clinic.email}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </Grid>
-                  )}
-                </Grid>
-              </Paper>
-            )}
-
-            {/* Patient and Invoice Details */}
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              {/* Patient Information */}
-              <Grid item xs={12} md={6}>
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: { xs: 2.5, sm: 3 },
-                    height: '100%',
-                    bgcolor: '#f8f9fa',
-                    borderRadius: 2,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-                    transition: 'box-shadow 0.3s ease',
-                    '&:hover': {
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                    },
-                  }}
-                >
-                  <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2.5 }}>
-                    <PersonIcon color="primary" />
-                    <Typography variant="h6" fontWeight="bold" color="primary">
-                      Bill To
-                    </Typography>
-                  </Stack>
-                  <Stack spacing={2}>
-                    <Box>
-                      <Typography variant="h6" fontWeight="600" color="text.primary" sx={{ mb: 1 }}>
-                        {invoiceData.patient?.full_name || 
-                         (invoiceData.patient?.first_name || invoiceData.patient?.last_name 
-                           ? `${invoiceData.patient?.first_name || ''} ${invoiceData.patient?.last_name || ''}`.trim() 
-                           : null) || 
-                         'Unknown Patient'}
-                      </Typography>
-                      {(invoiceData.patient?.patient_id || invoiceData.patient?.id) && (
-                        <Chip
-                          label={`ID: ${invoiceData.patient?.patient_id || invoiceData.patient?.id || 'N/A'}`}
-                          size="small"
-                          color="primary"
-                          variant="outlined"
-                          sx={{ mb: 1 }}
-                        />
-                      )}
-                    </Box>
-                    {invoiceData.patient?.phone && (
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                          Phone
-                        </Typography>
-                        <Typography variant="body2" fontWeight="500">
-                          {invoiceData.patient?.phone}
-                        </Typography>
-                      </Box>
-                    )}
-                    {invoiceData.patient?.email && (
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                          Email
-                        </Typography>
-                        <Typography variant="body2" fontWeight="500">
-                          {invoiceData.patient?.email}
-                        </Typography>
-                      </Box>
-                    )}
-                    {invoiceData.patient?.address && (
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                          Address
-                        </Typography>
-                        <Typography variant="body2" fontWeight="500">
-                          {invoiceData.patient?.address}
-                        </Typography>
-                      </Box>
-                    )}
-                  </Stack>
-                </Paper>
-              </Grid>
-
-              {/* Invoice Details */}
-              <Grid item xs={12} md={6}>
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: { xs: 2.5, sm: 3 },
-                    height: '100%',
-                    bgcolor: '#f8f9fa',
-                    borderRadius: 2,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-                    transition: 'box-shadow 0.3s ease',
-                    '&:hover': {
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                    },
-                  }}
-                >
-                  <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2.5 }}>
-                    <ReceiptIcon color="primary" />
-                    <Typography variant="h6" fontWeight="bold" color="primary">
-                      Invoice Details
-                    </Typography>
-                  </Stack>
-                  <Grid container spacing={2}>
-                    <Grid item xs={6}>
-                      <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                        Invoice Number
-                      </Typography>
-                      <Typography variant="body2" fontWeight="600">
-                        {invoiceNumber}
-                      </Typography>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                        Invoice Date
-                      </Typography>
-                      <Typography variant="body2" fontWeight="600">
-                        {invoiceDate}
-                      </Typography>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                        Payment Mode
-                      </Typography>
-                      <Chip 
-                        label={invoiceData.items?.[0]?.payment_mode?.name || invoiceData.payment?.channel?.name || 'N/A'} 
-                        size="small" 
-                        color="primary"
-                        variant="outlined"
-                      />
-                    </Grid>
-                    {invoiceData.payment?.channel?.name && (
-                      <Grid item xs={6}>
-                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                          Payment Channel
-                        </Typography>
-                        <Typography variant="body2" fontWeight="600">
-                          {invoiceData.payment?.channel?.name || 'N/A'}
-                        </Typography>
-                      </Grid>
-                    )}
-                    <Grid item xs={12}>
-                      <Divider sx={{ my: 1 }} />
-                    </Grid>
-                    <Grid item xs={12}>
-                      <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                        Processed By
-                      </Typography>
-                      <Typography variant="body2" fontWeight="600">
-                        {invoiceData.payment?.creator?.full_name || invoiceData.payment?.creator?.name || 'N/A'}
-                      </Typography>
-                    </Grid>
-                  </Grid>
-                </Paper>
-              </Grid>
-            </Grid>
-
-            {/* Items Table */}
-            <Box sx={{ mb: 4 }}>
-              <Typography 
-                variant="h6" 
-                fontWeight="bold" 
-                sx={{ 
-                  mb: 2.5, 
-                  color: 'text.primary',
-                  fontSize: '1.25rem',
-                  letterSpacing: '0.5px',
-                }}
-              >
-                Items & Services
+        <CardContent sx={{ p: { xs: 2, sm: 4 } }}>
+          {/* From / Bill To / Payment */}
+          <Grid container spacing={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Label>From</Label>
+              <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 0.5 }}>
+                {clinic.name || window.APP_NAME}
               </Typography>
-              <TableContainer 
-                component={Paper}
-                elevation={0}
-                sx={{
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  borderRadius: 2,
-                  overflow: 'hidden',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-                }}
-              >
-                <Table>
-                  <TableHead>
-                    <TableRow 
-                      sx={{ 
-                        backgroundColor: '#f5f7fa',
-                        borderBottom: '2px solid',
-                        borderBottomColor: '#e0e0e0',
-                        '& .MuiTableCell-head': {
-                          color: '#1565C0',
-                          fontWeight: 700,
-                          fontSize: '0.875rem',
-                          py: 2.5,
-                          px: 2,
-                          letterSpacing: '0.3px',
-                          textTransform: 'uppercase',
-                          borderRight: '1px solid',
-                          borderRightColor: '#e0e0e0',
-                          '&:last-child': {
-                            borderRight: 'none',
-                          },
-                        },
-                      }}
-                    >
-                      <TableCell>#</TableCell>
-                      <TableCell>Item & Description</TableCell>
-                      <TableCell align="center">Quantity</TableCell>
-                      <TableCell align="right">Unit Price</TableCell>
-                      <TableCell align="right">Amount</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {(invoiceData.items || []).map((item, index) => {
-                      if (!item || (!item.item && !item.name)) {
-                        console.warn(`Skipping invalid item at index ${index}:`, item);
-                        return null;
-                      }
-                      const itemName = item?.item?.name || item?.name || 'N/A';
-                      const quantity = Number(item?.quantity) || 0;
-                      const rate = Number(item?.unit_price) || 0;
-                      const amount = quantity * rate;
-
-                      return (
-                        <TableRow 
-                          key={item?.id || `item-${index}`}
-                          sx={{ 
-                            '&:nth-of-type(even)': { 
-                              backgroundColor: '#fafbfc',
-                            },
-                            '&:hover': {
-                              backgroundColor: '#f0f4f8',
-                              transition: 'background-color 0.2s ease',
-                            },
-                            '& .MuiTableCell-root': {
-                              borderColor: '#e8eaf0',
-                              py: 2.5,
-                              px: 2,
-                            },
-                          }}
-                        >
-                          <TableCell>
-                            <Typography variant="body2" fontWeight="600" color="text.primary">
-                              {index + 1}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>
-                            <Typography variant="body2" fontWeight="600" color="text.primary" sx={{ mb: 0.5 }}>
-                              {itemName}
-                            </Typography>
-                            {(item?.item?.unit_of_measure?.name || item?.unit_of_measure?.name) && (
-                              <Typography variant="caption" color="text.secondary" display="block">
-                                Unit: {item?.item?.unit_of_measure?.name || item?.unit_of_measure?.name}
-                              </Typography>
-                            )}
-                            {item?.comments && (
-                              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5, fontStyle: 'italic' }}>
-                                Note: {item.comments}
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell align="center">
-                            <Typography variant="body2" color="text.primary" fontWeight="500">
-                              {quantity.toFixed(2)}
-                            </Typography>
-                          </TableCell>
-                          <TableCell align="right">
-                            <Typography variant="body2" color="text.primary" fontWeight="500">
-                              {numberFormat(rate)}
-                            </Typography>
-                          </TableCell>
-                          <TableCell align="right">
-                            <Typography variant="body2" color="text.primary" fontWeight="600">
-                              {numberFormat(amount)}
-                            </Typography>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Box>
-
-            {/* Payment Summary */}
-            <Grid container justifyContent="flex-end">
-              <Grid item xs={12} sm={8} md={5}>
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: { xs: 2.5, sm: 3 },
-                    bgcolor: '#f8f9fa',
-                    borderRadius: 2,
-                    border: '2px solid',
-                    borderColor: 'primary.main',
-                    boxShadow: '0 4px 16px rgba(25, 118, 210, 0.15)',
-                  }}
-                >
-                  <Typography variant="h6" fontWeight="bold" sx={{ mb: 3, color: 'primary.main' }}>
-                    Payment Summary
-                  </Typography>
-                  <Stack spacing={2}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="body1" color="text.secondary" fontWeight="500">
-                        Sub Total:
-                      </Typography>
-                      <Typography variant="body1" fontWeight="700" color="text.primary">
-                        {numberFormat(subtotal)} TZS
-                      </Typography>
-                    </Box>
-                    {discount > 0 && (
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Typography variant="body1" color="text.secondary" fontWeight="500">
-                          Discount:
-                        </Typography>
-                        <Typography variant="body1" fontWeight="700" color="error.main">
-                          -{numberFormat(discount)} TZS
-                        </Typography>
-                      </Box>
-                    )}
-                    <Divider sx={{ my: 1 }} />
-                    <Box 
-                      sx={{ 
-                        display: 'flex', 
-                        justifyContent: 'space-between', 
-                        alignItems: 'center',
-                        p: 2.5,
-                        backgroundColor: '#1E88E5',
-                        borderRadius: 2,
-                        color: 'white',
-                      }}
-                    >
-                      <Typography variant="h6" fontWeight="bold">
-                        Total Amount:
-                      </Typography>
-                      <Typography variant="h6" fontWeight="bold">
-                        {numberFormat(grandTotal)} TZS
-                      </Typography>
-                    </Box>
-                  </Stack>
-                </Paper>
-              </Grid>
+              <Line icon={LocationIcon}>{clinic.address}</Line>
+              <Line icon={PhoneIcon}>{clinic.phone}</Line>
+              <Line icon={EmailIcon}>{clinic.email}</Line>
             </Grid>
-          </CardContent>
-        </Card>
-      </Container>
+
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Label>Bill To</Label>
+              <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 0.5 }}>
+                {patientName}
+              </Typography>
+              <Line icon={BadgeIcon}>
+                {patient.patient_id || patient.id ? `Patient ID ${patient.patient_id || patient.id}` : null}
+              </Line>
+              <Line icon={PhoneIcon}>{patient.phone}</Line>
+              <Line icon={LocationIcon}>{patient.address}</Line>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Label>Payment</Label>
+              <Row label="Payment Mode" value={paymentMode} />
+              {invoiceData.payment?.channel?.name && (
+                <Row label="Channel" value={invoiceData.payment.channel.name} />
+              )}
+              <Row
+                label="Processed By"
+                value={invoiceData.payment?.creator?.full_name || invoiceData.payment?.creator?.name}
+              />
+            </Grid>
+          </Grid>
+
+          {/* Items */}
+          <TableContainer
+            sx={{ mt: 4, border: 1, borderColor: "divider", borderRadius: 2 }}
+          >
+            <Table
+              sx={{
+                "& .MuiTableHead-root .MuiTableCell-root": { fontWeight: 600 },
+                "& .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root": {
+                  borderBottom: 0,
+                },
+              }}
+            >
+              <TableHead>
+                <TableRow>
+                  <TableCell width={56}>#</TableCell>
+                  <TableCell>Item / Service</TableCell>
+                  <TableCell align="right">Qty</TableCell>
+                  <TableCell align="right">Unit Price</TableCell>
+                  <TableCell align="right">Amount</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {items.map((item, index) => {
+                  const quantity = Number(item?.quantity) || 0;
+                  const rate = Number(item?.unit_price) || 0;
+                  const unit = item?.item?.unit_of_measure?.name || item?.unit_of_measure?.name;
+                  return (
+                    <TableRow key={item?.id || `item-${index}`}>
+                      <TableCell>{index + 1}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontWeight={500}>
+                          {item?.item?.name || item?.name}
+                        </Typography>
+                        {(unit || item?.comments) && (
+                          <Typography variant="caption" color="text.secondary">
+                            {[unit, item?.comments].filter(Boolean).join(" · ")}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell align="right">{Number.isInteger(quantity) ? quantity : quantity.toFixed(2)}</TableCell>
+                      <TableCell align="right">{numberFormat(rate)}</TableCell>
+                      <TableCell align="right">{numberFormat(quantity * rate)}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          {/* Totals */}
+          <Box sx={{ ml: "auto", mt: 3, width: { xs: "100%", sm: 340 } }}>
+            <Row label="Sub Total" value={`${numberFormat(subtotal)} TZS`} />
+            {discount > 0 && <Row label="Discount" value={`-${numberFormat(discount)} TZS`} />}
+            <Divider sx={{ my: 1 }} />
+            <Stack direction="row" justifyContent="space-between" sx={{ py: 0.5 }}>
+              <Typography variant="subtitle1" fontWeight={700}>
+                Total
+              </Typography>
+              <Typography variant="subtitle1" fontWeight={700} color="primary">
+                {numberFormat(grandTotal)} TZS
+              </Typography>
+            </Stack>
+          </Box>
+        </CardContent>
+      </Card>
     </Page>
   );
 };

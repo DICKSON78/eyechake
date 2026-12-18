@@ -17,13 +17,15 @@ import {
   RefreshRounded as RefreshIcon,
   VisibilityRounded as ViewIcon,
   FiberNewRounded as NewIcon,
+  ScheduleRounded as ScheduleIcon,
 } from "@mui/icons-material";
 import Page, { Header as PageHeader } from "../../../components/Page";
 import Table from "../../../components/Table";
 import DatePicker from "../../../components/DatePicker";
 import Modal from "../../../components/Modal";
+import DetailsView from "../../../components/DetailsView";
 import { useFetch, useToast } from "../../../hooks";
-import { formatError, formatDateForDb } from "../../../helpers";
+import { formatError, formatDateForDb, formatDateTime } from "../../../helpers";
 
 const Subscribers = () => {
   const addToast = useToast();
@@ -83,50 +85,22 @@ const Subscribers = () => {
 
   const openViewModal = (subscriber) => {
     const component = (
-      <div style={{ padding: "20px" }}>
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12 }}>
-            <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
-              <Typography variant="h6" gutterBottom>
-                Subscriber Details
-              </Typography>
-              {isNewSubscriber(subscriber) && (
-                <Chip
-                  icon={<NewIcon />}
-                  label="New Subscriber"
-                  color="primary"
-                  size="small"
-                  sx={{
-                    bgcolor: '#667eea',
-                    fontWeight: 600,
-                  }}
-                />
-              )}
-            </Stack>
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Email
-            </Typography>
-            <Typography variant="body1">{subscriber.email || "N/A"}</Typography>
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Subscribed At
-            </Typography>
-            <Typography variant="body1">
-              {subscriber.created_at
-                ? new Date(subscriber.created_at).toLocaleString()
-                : "N/A"}
-            </Typography>
-            {isNewSubscriber(subscriber) && (
-              <Typography variant="caption" sx={{ color: '#667eea', fontWeight: 600, display: 'block', mt: 0.5 }}>
-                This subscriber was recently added
-              </Typography>
-            )}
-          </Grid>
-        </Grid>
-      </div>
+      <DetailsView
+        header={{
+          title: subscriber.email,
+          subtitle: "Newsletter subscriber",
+          icon: <EmailIcon />,
+          chips: isNewSubscriber(subscriber) ? [{ label: "New", color: "primary", icon: <NewIcon /> }] : [],
+        }}
+        sections={[
+          {
+            items: [
+              { label: "Email", value: subscriber.email, icon: <EmailIcon /> },
+              { label: "Subscribed At", value: subscriber.created_at ? formatDateTime(subscriber.created_at) : null, icon: <ScheduleIcon /> },
+            ],
+          },
+        ]}
+      />
     );
     modalRef.current.open("Subscriber Details", component, "md");
   };

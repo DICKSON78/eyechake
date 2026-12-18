@@ -74,21 +74,7 @@ const PatientRoutes = () => {
         <Box sx={{ width: "100%" }}>
           <Tabs
             value={selectedTab}
-            sx={{ 
-              mt: 2,
-              mb: 2,
-              "& .MuiTab-root": {
-                fontWeight: 600,
-                fontSize: "0.7875rem",
-                textTransform: "none",
-                minHeight: 48,
-              },
-              "& .Mui-selected": {
-                color: "primary.main",
-              },
-            }}
-            indicatorColor="primary"
-            textColor="primary"
+            sx={{ mt: 2, mb: 2 }}
           >
             <Tab
               label="Patient File"

@@ -8,6 +8,8 @@ import {
   Grid,
   Typography,
   CircularProgress,
+  Button,
+  Stack,
 } from "@mui/material";
 import {
   InventoryRounded as DispensingIcon,
@@ -21,6 +23,8 @@ import {
 } from "@mui/icons-material";
 
 import Page from "../../../components/Page";
+import InfoCard from "../../dashboard/InfoCard";
+import { blue, green, orange, pink } from "@mui/material/colors";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, getWeekStartDate, getWeekEndDate } from "../../../helpers";
 
@@ -96,138 +100,46 @@ const Dashboard = () => {
       {loading && <div>Loading...</div>}
       {!loading && data ? (
         <React.Fragment>
-          {/* Other Dispensing Features Overview */}
-          <Card sx={{ mb: 3 }}>
+          {/* Same section cards and InfoCards as the main dashboard. */}
+          <Card sx={{ mb: 4, boxShadow: "0 2px 12px rgba(0,0,0,0.08)", borderRadius: 2 }}>
             <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <DispensingIcon sx={{ fontSize: 28.8, mr: 2, color: 'primary.main' }} />
-                <Box>
-                  <Typography variant="h5" fontWeight="bold" sx={{ mb: 0.5 }}>
-                    Other Dispensing Management
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    General item dispensing, equipment distribution, and supply management
-                  </Typography>
-                </Box>
-              </Box>
-              <Grid container spacing={2}>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#FF9800', color: 'white', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#F57C00' } }} onClick={() => navigate('/other-dispensing/dispensing-requests')}>
-                    <RequestsIcon sx={{ fontSize: 24, mb: 1 }} />
-                    <Typography variant="subtitle2" fontWeight="bold">Dispensing Requests</Typography>
-                    <Typography variant="caption">Process item requests</Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#4CAF50', color: 'white', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#388E3C' } }} onClick={() => navigate('/other-dispensing/reports/items-dispensed')}>
-                    <ReportsIcon sx={{ fontSize: 24, mb: 1 }} />
-                    <Typography variant="subtitle2" fontWeight="bold">Items Dispensed</Typography>
-                    <Typography variant="caption">View dispensed items</Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#2196F3', color: 'white', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#1976D2' } }} onClick={() => navigate('/other-dispensing/reports/item-balance')}>
-                    <StockIcon sx={{ fontSize: 24, mb: 1 }} />
-                    <Typography variant="subtitle2" fontWeight="bold">Item Balance</Typography>
-                    <Typography variant="caption">Stock balance</Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                  <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#9C27B0', color: 'white', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#7B1FA2' } }} onClick={() => navigate('/inventory-management/stock-alerts')}>
-                    <InventoryIcon sx={{ fontSize: 24, mb: 1 }} />
-                    <Typography variant="subtitle2" fontWeight="bold">Stock Alerts</Typography>
-                    <Typography variant="caption">Inventory alerts</Typography>
-                  </Box>
-                </Grid>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 3, display: "flex", alignItems: "center", gap: 1 }}>
+                <DispensingIcon /> Dispensing Statistics
+              </Typography>
+              <Grid container spacing={3}>
+                {[
+                  ["Total Dispensed", data.summary.total_dispensed, <DispensedIcon />, green[500], "/other-dispensing/reports/items-dispensed"],
+                  ["Pending Requests", data.summary.pending_requests, <PendingIcon />, orange[500], "/other-dispensing/dispensing-requests"],
+                  ["Completed Today", data.summary.completed_today, <CompletedIcon />, blue[500], "/other-dispensing/reports/items-dispensed"],
+                  ["Items Dispensed", data.summary.items_dispensed, <ReportsIcon />, pink[500], "/other-dispensing/reports/items-dispensed"],
+                ].map(([title, value, icon, color, path]) => (
+                  <Grid size={{ xs: 12, sm: 6, md: 3 }} key={title}>
+                    <InfoCard title={title} count={numberFormat(value || 0)} icon={icon} color={color} onClick={() => navigate(path)} />
+                  </Grid>
+                ))}
               </Grid>
             </CardContent>
           </Card>
 
-          <Grid container spacing={4}>
-            <Grid item xs={12} lg={8}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ p: 4 }}>
-                  <Typography variant="h6" gutterBottom>
-                    Quick Actions
-                  </Typography>
-                  <Grid container spacing={2}>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, border: '1px solid #e0e0e0', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#f5f5f5' } }} onClick={() => navigate('/other-dispensing/dispensing-requests')}>
-                        <RequestsIcon sx={{ fontSize: 28.8, color: '#FF9800', mb: 1 }} />
-                        <Typography variant="subtitle2">Process Request</Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, border: '1px solid #e0e0e0', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#f5f5f5' } }} onClick={() => navigate('/other-dispensing/reports/items-dispensed')}>
-                        <ReportsIcon sx={{ fontSize: 28.8, color: '#4CAF50', mb: 1 }} />
-                        <Typography variant="subtitle2">Items Dispensed</Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, border: '1px solid #e0e0e0', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#f5f5f5' } }} onClick={() => navigate('/other-dispensing/reports/item-balance')}>
-                        <StockIcon sx={{ fontSize: 28.8, color: '#2196F3', mb: 1 }} />
-                        <Typography variant="subtitle2">Item Balance</Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, border: '1px solid #e0e0e0', borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#f5f5f5' } }} onClick={() => navigate('/inventory-management/stock-alerts')}>
-                        <InventoryIcon sx={{ fontSize: 28.8, color: '#9C27B0', mb: 1 }} />
-                        <Typography variant="subtitle2">Stock Alerts</Typography>
-                      </Box>
-                    </Grid>
-                  </Grid>
-                </CardContent>
-              </Card>
-            </Grid>
-            
-            <Grid item xs={12} lg={4}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ p: 4 }}>
-                  <Typography variant="h6" gutterBottom>
-                    Dispensing Statistics
-                  </Typography>
-                  <Grid container spacing={2}>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#e8f5e8', borderRadius: 2 }}>
-                        <DispensedIcon sx={{ fontSize: 28.8, color: '#4CAF50', mb: 1 }} />
-                        <Typography variant="h4" color="#4CAF50" fontWeight="bold">
-                          {numberFormat(data.summary.total_dispensed || 0)}
-                        </Typography>
-                        <Typography variant="body2" color="textSecondary">Total Dispensed</Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#fff3e0', borderRadius: 2 }}>
-                        <PendingIcon sx={{ fontSize: 28.8, color: '#FF9800', mb: 1 }} />
-                        <Typography variant="h4" color="#FF9800" fontWeight="bold">
-                          {numberFormat(data.summary.pending_requests || 0)}
-                        </Typography>
-                        <Typography variant="body2" color="textSecondary">Pending Requests</Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#e3f2fd', borderRadius: 2 }}>
-                        <CompletedIcon sx={{ fontSize: 28.8, color: '#2196F3', mb: 1 }} />
-                        <Typography variant="h4" color="#2196F3" fontWeight="bold">
-                          {numberFormat(data.summary.completed_today || 0)}
-                        </Typography>
-                        <Typography variant="body2" color="textSecondary">Completed Today</Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={6}>
-                      <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#fce4ec', borderRadius: 2 }}>
-                        <DispensingIcon sx={{ fontSize: 28.8, color: '#E91E63', mb: 1 }} />
-                        <Typography variant="h4" color="#E91E63" fontWeight="bold">
-                          {numberFormat(data.summary.items_dispensed || 0)}
-                        </Typography>
-                        <Typography variant="body2" color="textSecondary">Items Dispensed</Typography>
-                      </Box>
-                    </Grid>
-                  </Grid>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+          <Card sx={{ mb: 4, boxShadow: "0 2px 12px rgba(0,0,0,0.08)", borderRadius: 2 }}>
+            <CardContent>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 3, display: "flex", alignItems: "center", gap: 1 }}>
+                <InventoryIcon /> Quick Actions
+              </Typography>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} flexWrap="wrap" useFlexGap>
+                {[
+                  ["Dispensing Requests", <RequestsIcon />, "/other-dispensing/dispensing-requests"],
+                  ["Items Dispensed", <ReportsIcon />, "/other-dispensing/reports/items-dispensed"],
+                  ["Item Balance", <StockIcon />, "/other-dispensing/reports/item-balance"],
+                  ["Stock Alerts", <InventoryIcon />, "/inventory-management/stock-alerts"],
+                ].map(([label, icon, path]) => (
+                  <Button key={label} variant="outlined" startIcon={icon} onClick={() => navigate(path)}>
+                    {label}
+                  </Button>
+                ))}
+              </Stack>
+            </CardContent>
+          </Card>
         </React.Fragment>
       ) : (
         <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "50vh" }}>

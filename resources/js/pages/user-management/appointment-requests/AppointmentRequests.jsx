@@ -28,7 +28,7 @@ import TextField from "../../../components/TextField";
 import Select from "../../../components/Select";
 
 import { useFetch, usePatch, usePost, useToast } from "../../../hooks";
-import { formatError, formatDate } from "../../../helpers";
+import { formatError, formatDate, formatTime } from "../../../helpers";
 
 const AppointmentRequests = () => {
   const addToast = useToast();
@@ -215,7 +215,7 @@ const AppointmentRequests = () => {
               {
                 field: "preferred_time",
                 headerName: "Preferred Time",
-                valueGetter: (item) => item.preferred_time || "N/A",
+                valueGetter: (item) => (item.preferred_time ? formatTime(item.preferred_time) : "N/A"),
               },
               {
                 field: "reason",

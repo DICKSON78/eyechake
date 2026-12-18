@@ -75,6 +75,8 @@ import {
   grey
 } from '@mui/material/colors';
 
+import DashboardSection from "../../../components/DashboardSection";
+import InsightsSectionIcon from "@mui/icons-material/InsightsRounded";
 const CRMPerformanceReportCard = ({ 
   user, 
   editable = false,
@@ -424,7 +426,8 @@ const CRMPerformanceReportCard = ({
         </Paper>
 
         {/* Summary Cards */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
+        <DashboardSection title="Key Indicators" icon={<InsightsSectionIcon />}>
+          <Grid container spacing={3}>
           {calculatedData?.kpis?.map((kpi, index) => {
             const icons = {
               'called_contacts': <PhoneIcon />,
@@ -454,6 +457,7 @@ const CRMPerformanceReportCard = ({
             );
           })}
         </Grid>
+        </DashboardSection>
 
         {/* KPI Table */}
         <KPIReportCardTable 

@@ -206,6 +206,8 @@ class AuthController extends Controller
         $data['clinics'] = $user->canManageClinics()
             ? Clinic::orderBy('id')->get(['id', 'name', 'status'])
             : [];
+        // 0 = no limit. The New Clinic button closes when the limit is reached.
+        $data['max_clinics'] = (int) config('app.max_clinics');
 
         return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
     }

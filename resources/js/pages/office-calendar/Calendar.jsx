@@ -22,6 +22,7 @@ import {
   TodayRounded as TodayIcon,
   EventRounded as EventIcon,
   CalendarTodayRounded as CalendarTodayIcon,
+  PlaceRounded as PlaceIcon,
 } from "@mui/icons-material";
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, isSameDay, addMonths, subMonths, addWeeks, subWeeks, addDays as addDaysFn, startOfDay, endOfDay } from "date-fns";
 
@@ -486,8 +487,8 @@ const Calendar = () => {
                           {event.title}
                         </Typography>
                         {event.location && (
-                          <Typography variant="caption" display="block" sx={{ opacity: 0.9 }}>
-                            📍 {event.location}
+                          <Typography variant="caption" sx={{ opacity: 0.9, display: "flex", alignItems: "center", gap: 0.5 }}>
+                            <PlaceIcon sx={{ fontSize: 14 }} /> {event.location}
                           </Typography>
                         )}
                       </Box>
@@ -627,8 +628,8 @@ const Calendar = () => {
                       {event.title}
                     </Typography>
                     {event.location && (
-                      <Typography variant="caption" display="block" sx={{ mt: 0.5, opacity: 0.9 }}>
-                        📍 {event.location}
+                      <Typography variant="caption" sx={{ mt: 0.5, opacity: 0.9, display: "flex", alignItems: "center", gap: 0.5 }}>
+                        <PlaceIcon sx={{ fontSize: 14 }} /> {event.location}
                       </Typography>
                     )}
                     {event.description && (
@@ -739,33 +740,14 @@ const Calendar = () => {
                   alignItems={{ xs: "stretch", sm: "center" }}
                   justifyContent="flex-end"
                 >
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      border: "1px solid",
-                      borderColor: "divider",
-                      borderRadius: 2,
-                      display: "inline-flex",
-                      width: { xs: "100%", sm: "auto" },
-                    }}
+                  <Tabs
+                    value={view}
+                    onChange={(e, newValue) => setView(newValue)}
                   >
-                    <Tabs
-                      value={view}
-                      onChange={(e, newValue) => setView(newValue)}
-                      sx={{
-                        minHeight: 40,
-                        "& .MuiTab-root": {
-                          minHeight: 40,
-                          fontSize: { xs: "0.75rem", sm: "0.875rem" },
-                          px: { xs: 1.5, sm: 3 },
-                        },
-                      }}
-                    >
-                      <Tab label="Month" value="month" />
-                      <Tab label="Week" value="week" />
-                      <Tab label="Day" value="day" />
-                    </Tabs>
-                  </Paper>
+                    <Tab label="Month" value="month" />
+                    <Tab label="Week" value="week" />
+                    <Tab label="Day" value="day" />
+                  </Tabs>
                   {canEditCalendar() && (
                     <Button
                       variant="contained"

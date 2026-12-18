@@ -74,13 +74,14 @@ const PerformanceReportCard = ({
   };
 
   const getPerformanceIcon = (result, target) => {
-    if (!target || target === 0) return '';
+    if (!target || target === 0) return 'No target';
     
     const percentage = (result / target) * 100;
     
-    if (percentage < 100) return '🟡';
-    if (percentage === 100) return '🟢';
-    return '🔵';
+    // Words, not coloured dots: the chip colour alone would not say which is which.
+    if (percentage < 100) return 'Below target';
+    if (percentage === 100) return 'On target';
+    return 'Above target';
   };
 
   const handleEdit = () => {

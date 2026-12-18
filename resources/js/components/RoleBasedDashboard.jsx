@@ -22,8 +22,13 @@ import SalesCenterDashboard from "../pages/sales-center/dashboard/Dashboard";
 const RoleBasedDashboard = ({ user, setSmsBalance }) => {
   const { notifications } = useNotificationContext();
 
-  // If no user, redirect to login
   if (!user) {
+    // Signed in but the user is still loading (e.g. right after login):
+    // wait for it, the layout shows the preloader meanwhile. Sending to
+    // /login here made login bounce dashboard -> login -> dashboard.
+    if (localStorage.getItem("token")) {
+      return null;
+    }
     return <Navigate to="/login" replace />;
   }
 

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/**
+ * Fetches data from the API.
+ *
+ * Re-fetching the same query (auto refresh, refresh after saving, refresh
+ * events) is done quietly: the data on screen stays until the new data
+ * arrives, so the page does not flash a loader or jump. `loading` is only
+ * true for the first load and when the query itself changes (new filter,
+ * page or search). `refreshing` is true during a quiet re-fetch.
+ */
 const useFetch = (
   uri,
   params = null,
@@ -8,36 +17,51 @@ const useFetch = (
   callback = null
 ) => {
   const ignore = useRef(false);
+  const requestId = useRef(0);
+  const loadedKey = useRef(null);
   const [data, setData] = useState(initialData);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState();
 
   const queryString = JSON.stringify(params || {});
 
   const handleFetch = useCallback(() => {
-    setLoading(true);
-    setError(null);
-
     const normalizedUri = String(uri || "").replace(/^\/+/, "");
+    const key = normalizedUri + "?" + queryString;
+    const quiet = loadedKey.current === key;
+    const id = ++requestId.current;
+
+    if (quiet) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+      setError(null);
+    }
+
     const fetchParams = params ? JSON.parse(queryString) : null;
     window.axios
       .get("/" + normalizedUri, { params: fetchParams })
       .then((response) => {
-        if (!ignore.current) {
-          try {
-            const result = callback ? callback(response) : response?.data;
-            setData(result !== undefined && result !== null ? result : initialData);
-          } catch (e) {
-            setError(e);
-          }
-          setLoading(false);
+        // Drop answers to older requests, and answers after unmount.
+        if (ignore.current || id !== requestId.current) return;
+        try {
+          const result = callback ? callback(response) : response?.data;
+          setData(result !== undefined && result !== null ? result : initialData);
+          setError(null);
+          loadedKey.current = key;
+        } catch (e) {
+          setError(e);
         }
+        setLoading(false);
+        setRefreshing(false);
       })
       .catch((error) => {
-        if (!ignore.current) {
-          setLoading(false);
-          setError(error);
-        }
+        if (ignore.current || id !== requestId.current) return;
+        setLoading(false);
+        setRefreshing(false);
+        // A failed quiet refresh keeps the data already on screen.
+        if (!quiet) setError(error);
       });
   }, [uri, queryString]);
 
@@ -52,7 +76,7 @@ const useFetch = (
     };
   }, [handleFetch]);
 
-  return { data, loading, error, handleFetch, setData, setError };
+  return { data, loading, refreshing, error, handleFetch, setData, setError };
 };
 
 export default useFetch;

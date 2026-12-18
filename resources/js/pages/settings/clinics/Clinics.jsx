@@ -13,6 +13,7 @@ import {
 import AddIcon from "@mui/icons-material/AddRounded";
 import EditIcon from "@mui/icons-material/EditRounded";
 import Page, { Header as PageHeader } from "../../../components/Page";
+import { clinicLimitReached, clinicLimitMessage } from "../../../helpers/clinicLimit";
 import Table, { SearchTextField } from "../../../components/Table";
 import Modal from "../../../components/Modal";
 import CreateClinic from "./CreateClinic";
@@ -111,13 +112,19 @@ const Clinics = () => {
                   throttle(() => setParams({ ...params, q: value }), 1000)
                 }
               />
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={openCreateClinicModal}
-              >
-                New Clinic
-              </Button>
+              <Tooltip title={clinicLimitReached(data.total) ? clinicLimitMessage() : ""}>
+                {/* span: a disabled button cannot show a tooltip by itself */}
+                <span>
+                  <Button
+                    variant="contained"
+                    startIcon={<AddIcon />}
+                    onClick={openCreateClinicModal}
+                    disabled={clinicLimitReached(data.total)}
+                  >
+                    New Clinic
+                  </Button>
+                </span>
+              </Tooltip>
             </React.Fragment>
           }
         />

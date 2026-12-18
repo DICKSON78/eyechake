@@ -55,6 +55,8 @@ import {
   indigo
 } from '@mui/material/colors';
 
+import DashboardSection from "../../../components/DashboardSection";
+import CallSectionIcon from "@mui/icons-material/CallRounded";
 const RANGES = { '7days': 'Last 7 Days', '30days': 'Last 30 Days', '90days': 'Last 90 Days' };
 
 const MarketingContactAnalytics = () => {
@@ -264,7 +266,8 @@ const MarketingContactAnalytics = () => {
         </Paper>
 
         {/* Summary Cards */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
+        <DashboardSection title="Calling Summary" icon={<CallSectionIcon />}>
+          <Grid container spacing={3}>
           <Grid item xs={12} sm={6} md={3}>
             <InfoCard
               title="Called Successfully"
@@ -302,6 +305,7 @@ const MarketingContactAnalytics = () => {
           </Grid>
 
         </Grid>
+        </DashboardSection>
 
         {/* Charts Section - Two charts covering full width equally */}
         <Grid container spacing={3} sx={{ mb: 4 }}>

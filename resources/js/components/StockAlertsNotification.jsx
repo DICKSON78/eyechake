@@ -68,11 +68,11 @@ const StockAlertsNotification = ({ onNavigateToAlerts }) => {
 
   const getTitle = () => {
     if (summary.expired_count > 0) {
-      return `⚠️ ${summary.expired_count} items have expired!`;
+      return `${summary.expired_count} items have expired!`;
     } else if (summary.out_of_stock_count > 0) {
-      return `🚨 ${summary.out_of_stock_count} items are out of stock!`;
+      return `${summary.out_of_stock_count} items are out of stock!`;
     } else if (summary.expiring_soon_count > 0) {
-      return `⚠️ ${summary.expiring_soon_count} items expiring soon`;
+      return `${summary.expiring_soon_count} items expiring soon`;
     }
     return "Stock Alerts";
   };

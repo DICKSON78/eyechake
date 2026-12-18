@@ -17,9 +17,13 @@ import {
 } from "@mui/icons-material";
 
 import Page from "../../../components/Page";
+import InfoCard from "../../dashboard/InfoCard";
+import { blue, cyan, green, orange, purple, red } from "@mui/material/colors";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, hasReportAccess } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import AssessmentSectionIcon from "@mui/icons-material/AssessmentRounded";
 const CampaignPerformance = () => {
   const addToast = useToast();
   const navigate = useNavigate();
@@ -97,60 +101,22 @@ const CampaignPerformance = () => {
       {!loading && data ? (
         <React.Fragment>
           {/* Summary Cards */}
-          <Grid container spacing={3} sx={{ mb: 3 }}>
+          <DashboardSection title="Campaign Summary" icon={<AssessmentSectionIcon />}>
+            <Grid container spacing={3}>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <CampaignIcon sx={{ fontSize: 40, color: 'primary.main', mb: 1 }} />
-                  <Typography variant="h4" color="primary">
-                    {numberFormat(data.summary.total_campaigns || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Campaigns
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Total Campaigns" count={<>{numberFormat(data.summary.total_campaigns || 0)}</>} icon={<CampaignIcon />} color={blue[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <ViewsIcon sx={{ fontSize: 40, color: 'info.main', mb: 1 }} />
-                  <Typography variant="h4" color="info.main">
-                    {numberFormat(data.summary.total_views || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Views
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Total Views" count={<>{numberFormat(data.summary.total_views || 0)}</>} icon={<ViewsIcon />} color={cyan[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <ClicksIcon sx={{ fontSize: 40, color: 'warning.main', mb: 1 }} />
-                  <Typography variant="h4" color="warning.main">
-                    {numberFormat(data.summary.total_clicks || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Clicks
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Total Clicks" count={<>{numberFormat(data.summary.total_clicks || 0)}</>} icon={<ClicksIcon />} color={orange[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <ConversionsIcon sx={{ fontSize: 40, color: 'success.main', mb: 1 }} />
-                  <Typography variant="h4" color="success.main">
-                    {numberFormat(data.summary.total_conversions || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Conversions
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Total Conversions" count={<>{numberFormat(data.summary.total_conversions || 0)}</>} icon={<ConversionsIcon />} color={green[500]} />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           {/* Campaign Details */}
           <Card>

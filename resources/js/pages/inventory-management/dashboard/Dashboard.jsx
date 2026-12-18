@@ -24,6 +24,8 @@ import ChartWrapper from "../../../components/ChartWrapper";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import Inventory2SectionIcon from "@mui/icons-material/Inventory2Rounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const addToast = useToast();
@@ -93,7 +95,8 @@ const Dashboard = () => {
 
       {!loading && data ? (
         <React.Fragment>
-          <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
+          <DashboardSection title="Stock Overview" icon={<Inventory2SectionIcon />}>
+            <Grid container spacing={{ xs: 2, md: 3 }}>
             <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
               <InfoCard title="Total Items" count={numberFormat(data.summary?.total_items || 0)} icon={<InventoryIcon />} color={purple[400]} onClick={() => navigate("/inventory-management/stocktaking")} />
             </Grid>
@@ -116,6 +119,7 @@ const Dashboard = () => {
               <InfoCard title="Total Frame" count={numberFormat(data.summary?.total_frame || 0)} icon={<FrameIcon />} color={purple[500]} onClick={() => navigate("/inventory-management/stocktaking")} />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           <Grid container spacing={{ xs: 2, md: 3 }}>
             {/* Frame Categories */}

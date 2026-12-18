@@ -5,7 +5,7 @@ import {
   Button,
   Card,
   CardContent,
-  CardHeader,
+  Divider,
   Chip,
   Grid,
   IconButton,
@@ -18,7 +18,7 @@ import {
   Receipt as ReceiptIcon,
 } from "@mui/icons-material";
 
-import Page from "../../../components/Page";
+import Page, { Header as PageHeader } from "../../../components/Page";
 import Table from "../../../components/Table";
 import InvoicePDF from "./InvoicePDF";
 import { useFetch, useToast } from "../../../hooks";
@@ -93,17 +93,12 @@ const Invoices = () => {
       ]}
     >
       <Card>
-        <CardHeader
-          title={
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <ReceiptIcon color="primary" />
-              <Typography variant="h5" fontWeight="bold">
-                Patient Invoices
-              </Typography>
-            </Box>
-          }
-          subheader="View and download invoices for all patient payments"
+        <PageHeader
+          title="Patient Invoices"
+          subtitle="View and download invoices for all patient payments"
         />
+        <Divider />
+        <CardContent>
         <Table
           loading={loading}
           columns={[
@@ -122,7 +117,7 @@ const Invoices = () => {
               headerName: "Patient Name",
               valueGetter: (item) => {
                 const patient = item.items?.[0]?.payment_cache?.check_in?.patient;
-                return patient?.full_name || patient?.first_name + ' ' + (patient?.last_name || '') || 'N/A';
+                return patient?.full_name || [patient?.first_name, patient?.last_name].filter(Boolean).join(' ') || 'N/A';
               },
             },
             {
@@ -198,6 +193,7 @@ const Invoices = () => {
             setPage(1);
           }}
         />
+        </CardContent>
       </Card>
     </Page>
   );

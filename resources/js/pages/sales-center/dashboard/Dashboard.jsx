@@ -39,6 +39,8 @@ import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, getWeekStartDate, getWeekEndDate } from "../../../helpers";
 import { useTheme } from "@mui/material/styles";
 
+import DashboardSection from "../../../components/DashboardSection";
+import PointOfSaleSectionIcon from "@mui/icons-material/PointOfSaleRounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const addToast = useToast();
@@ -119,10 +121,10 @@ const Dashboard = () => {
       />
       {!loading && data ? (
         <React.Fragment>
-          <Grid
+          <DashboardSection title="Sales Overview" icon={<PointOfSaleSectionIcon />}>
+            <Grid
             container
             spacing={{ xs: 2, sm: 2, md: 3 }}
-            sx={{ mb: 4 }}
           >
             <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
               <InfoCard
@@ -188,6 +190,7 @@ const Dashboard = () => {
               />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           <Grid
             container

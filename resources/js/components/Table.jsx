@@ -328,9 +328,10 @@ const Table = ({
             <TableRow>
               <TableCell
                 colSpan={visibleColumns.length + (checkboxSelection ? 1 : 0)}
-                sx={{ p: 0, borderBottom: "none" }}
+                sx={{ p: "0 !important", height: 0, border: "none", position: "relative" }}
               >
-                <LinearProgress />
+                {/* Laid over the rows so they do not move while loading. */}
+                <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 }} />
               </TableCell>
             </TableRow>
           ) : null}

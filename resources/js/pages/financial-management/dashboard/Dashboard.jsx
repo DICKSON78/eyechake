@@ -54,6 +54,8 @@ import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, formatDateForDb } from "../../../helpers";
 import { useTheme } from "@mui/material/styles";
 
+import DashboardSection from "../../../components/DashboardSection";
+import AccountBalanceSectionIcon from "@mui/icons-material/AccountBalanceRounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const addToast = useToast();
@@ -256,8 +258,9 @@ const Dashboard = () => {
 
       {!loading && data ? (
         <React.Fragment>
-          <Grid container spacing={{ xs: 2, sm: 2, md: 3 }} sx={{ mb: 4 }}>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+          <DashboardSection title="Financial Overview" icon={<AccountBalanceSectionIcon />}>
+            <Grid container spacing={{ xs: 2, sm: 2, md: 3 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <InfoCard
                 title="Collections"
                 count={numberFormat(data.summary?.daily_collections || 0)}
@@ -266,7 +269,7 @@ const Dashboard = () => {
                 onClick={() => navigate('/financial-management/reports/cash-collection')}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <InfoCard
                 title="Total Sales"
                 count={numberFormat(data.summary?.total_revenue || 0)}
@@ -275,7 +278,7 @@ const Dashboard = () => {
                 onClick={() => navigate('/financial-management/sales')}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <InfoCard
                 title="Total Expenses"
                 count={numberFormat(data.summary?.total_expenses || 0)}
@@ -284,7 +287,7 @@ const Dashboard = () => {
                 onClick={() => navigate('/financial-management/expenses')}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <InfoCard
                 title="Net Profit"
                 count={numberFormat(data.summary?.net_profit || 0)}
@@ -293,7 +296,7 @@ const Dashboard = () => {
                 onClick={() => navigate('/financial-management/reports/balance-sheet')}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <InfoCard
                 title="Pending Bills"
                 count={numberFormat(data.summary?.pending_bills || 0)}
@@ -302,7 +305,7 @@ const Dashboard = () => {
                 onClick={() => navigate('/financial-management/reports/pending-patient-bills')}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <InfoCard
                 title="Running Cost"
                 count={numberFormat(data.summary?.running_cost || 0)}
@@ -311,7 +314,7 @@ const Dashboard = () => {
                 onClick={() => navigate('/financial-management/expenses')}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <InfoCard
                 title="Improvement Cost"
                 count={numberFormat(data.summary?.improvement_cost || 0)}
@@ -321,129 +324,38 @@ const Dashboard = () => {
               />
             </Grid>
           </Grid>
+          </DashboardSection>
 
-          <Grid container spacing={{ xs: 2, sm: 2, md: 3 }} sx={{ mb: 4 }}>
-            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <Card
-                sx={{
-                  background: 'linear-gradient(135deg, #E8F4F8 0%, #F0E8FF 100%)',
-                  border: 'none',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
-                  transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                  '&:hover': {
-                    transform: 'translateY(-4px)',
-                    boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
-                  },
-                }}
-              >
-                <CardContent>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
-                    <Typography variant="body2" color="text.secondary" fontWeight={600}>
-                      Profit Margin
-                    </Typography>
-                    <AnalyticsIcon sx={{ color: teal[500], fontSize: 28 }} />
-                  </Stack>
-                  <Typography
-                    variant="h4"
-                    sx={{
-                      fontWeight: 700,
-                      color: data.summary?.net_profit >= 0 ? teal[600] : orange[600],
-                      mb: 0.5,
-                    }}
-                  >
-                    {profitMargin}%
-                  </Typography>
-                  <Chip
-                    label={data.summary?.net_profit >= 0 ? "Positive" : "Negative"}
-                    size="small"
-                    color={data.summary?.net_profit >= 0 ? "success" : "warning"}
-                  />
-                </CardContent>
-              </Card>
+          <DashboardSection title="Profit & Reports" icon={<AnalyticsIcon />}>
+            <Grid container spacing={{ xs: 2, sm: 2, md: 3 }}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <InfoCard
+                  title={`Profit Margin (${data.summary?.net_profit >= 0 ? "positive" : "negative"})`}
+                  count={`${profitMargin}%`}
+                  icon={<AnalyticsIcon />}
+                  color={data.summary?.net_profit >= 0 ? teal[500] : orange[500]}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <InfoCard
+                  title="Expense Payments"
+                  count={numberFormat(data.summary?.expense_payments || 0)}
+                  icon={<PaymentsIcon />}
+                  color={orange[500]}
+                  onClick={() => navigate('/financial-management/expense-payments')}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <InfoCard
+                  title="Financial Reports"
+                  count="Open reports"
+                  icon={<ReportsIcon />}
+                  color={purple[500]}
+                  onClick={() => navigate('/financial-management/reports')}
+                />
+              </Grid>
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <Card
-                sx={{
-                  background: 'linear-gradient(135deg, #FFF9E6 0%, #FFEDD8 100%)',
-                  border: 'none',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
-                  transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                  '&:hover': {
-                    transform: 'translateY(-4px)',
-                    boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
-                  },
-                }}
-              >
-                <CardContent>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
-                    <Typography variant="body2" color="text.secondary" fontWeight={600}>
-                      Expense Payments
-                    </Typography>
-                    <PaymentsIcon sx={{ color: orange[500], fontSize: 28 }} />
-                  </Stack>
-                  <Typography
-                    variant="h4"
-                    sx={{
-                      fontWeight: 700,
-                      color: orange[600],
-                      mb: 0.5,
-                    }}
-                  >
-                    {numberFormat(data.summary?.expense_payments || 0)}
-                  </Typography>
-                  <Button
-                    size="small"
-                    variant="text"
-                    onClick={() => navigate('/financial-management/expense-payments')}
-                    sx={{ mt: 0.5, textTransform: 'none' }}
-                  >
-                    View Details →
-                  </Button>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-              <Card
-                sx={{
-                  background: 'linear-gradient(135deg, #F0E8FF 0%, #E8F4F8 100%)',
-                  border: 'none',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
-                  transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                  '&:hover': {
-                    transform: 'translateY(-4px)',
-                    boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
-                  },
-                }}
-              >
-                <CardContent>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
-                    <Typography variant="body2" color="text.secondary" fontWeight={600}>
-                      Financial Reports
-                    </Typography>
-                    <ReportsIcon sx={{ color: purple[500], fontSize: 28 }} />
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                    Access comprehensive financial reports and analytics
-                  </Typography>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    startIcon={<ReportsIcon />}
-                    onClick={() => navigate('/financial-management/reports')}
-                    sx={{
-                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                      '&:hover': {
-                        background: 'linear-gradient(135deg, #5568d3 0%, #653a8f 100%)',
-                      },
-                    }}
-                  >
-                    View Reports
-                  </Button>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
-
+          </DashboardSection>
           <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
             <Grid size={{ xs: 12, md: 8 }}>
               <Card

@@ -117,7 +117,7 @@ const PendingCashPatients = () => {
   // Auto-refresh every 30 seconds for real-time updates
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!loading) {
+      if (!loading && !document.hidden) {
         handleFetch();
       }
     }, 30000); // 30 seconds

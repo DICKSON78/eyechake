@@ -19,13 +19,16 @@ import {
   FiberNewRounded as NewIcon,
   EmailRounded as EmailIcon,
   PhoneRounded as PhoneIcon,
+  SubjectRounded as SubjectIcon,
+  ChatRounded as MessageIcon,
 } from "@mui/icons-material";
 import Page, { Header as PageHeader } from "../../../components/Page";
 import Table from "../../../components/Table";
 import DatePicker from "../../../components/DatePicker";
 import Modal from "../../../components/Modal";
+import DetailsView from "../../../components/DetailsView";
 import { useFetch, useToast } from "../../../hooks";
-import { formatError, formatDateForDb } from "../../../helpers";
+import { formatError, formatDateForDb, formatDateTime } from "../../../helpers";
 
 const ContactSubmissions = () => {
   const addToast = useToast();
@@ -75,78 +78,29 @@ const ContactSubmissions = () => {
 
   const openViewModal = (submission) => {
     const component = (
-      <div style={{ padding: "20px" }}>
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12 }}>
-            <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
-              <Typography variant="h6" gutterBottom>
-                Contact Submission Details
-              </Typography>
-              {isNewSubmission(submission) && (
-                <Chip
-                  icon={<NewIcon />}
-                  label="New Submission"
-                  color="primary"
-                  size="small"
-                  sx={{
-                    bgcolor: '#667eea',
-                    fontWeight: 600,
-                  }}
-                />
-              )}
-            </Stack>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Name
-            </Typography>
-            <Typography variant="body1">
-              {submission.first_name} {submission.last_name}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Email
-            </Typography>
-            <Typography variant="body1">{submission.email || "N/A"}</Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Phone
-            </Typography>
-            <Typography variant="body1">{submission.phone || "N/A"}</Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Subject
-            </Typography>
-            <Typography variant="body1">{submission.subject || "N/A"}</Typography>
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Message
-            </Typography>
-            <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap' }}>
-              {submission.message || "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Submitted At
-            </Typography>
-            <Typography variant="body1">
-              {submission.created_at
-                ? new Date(submission.created_at).toLocaleString()
-                : "N/A"}
-            </Typography>
-            {isNewSubmission(submission) && (
-              <Typography variant="caption" sx={{ color: '#667eea', fontWeight: 600, display: 'block', mt: 0.5 }}>
-                This submission was recently received
-              </Typography>
-            )}
-          </Grid>
-        </Grid>
-      </div>
+      <DetailsView
+        header={{
+          title: [submission.first_name, submission.last_name].filter(Boolean).join(" "),
+          subtitle: `Submitted ${submission.created_at ? formatDateTime(submission.created_at) : "-"}`,
+          chips: isNewSubmission(submission) ? [{ label: "New", color: "primary", icon: <NewIcon /> }] : [],
+        }}
+        sections={[
+          {
+            title: "Contact",
+            items: [
+              { label: "Email", value: submission.email, icon: <EmailIcon /> },
+              { label: "Phone", value: submission.phone, icon: <PhoneIcon /> },
+            ],
+          },
+          {
+            title: "Message",
+            items: [
+              { label: "Subject", value: submission.subject, icon: <SubjectIcon />, wide: true },
+              { label: "Message", value: submission.message, icon: <MessageIcon />, wide: true },
+            ],
+          },
+        ]}
+      />
     );
     modalRef.current.open("Contact Submission Details", component, "md");
   };

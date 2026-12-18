@@ -21,14 +21,18 @@ import {
   EmailRounded as EmailIcon,
   FiberNewRounded as NewIcon,
   ScheduleRounded as ScheduleIcon,
+  HelpOutlineRounded as ReasonIcon,
+  ChatRounded as MessageIcon,
+  ReplyRounded as ReplyIcon,
 } from "@mui/icons-material";
 import Page, { Header as PageHeader } from "../../../components/Page";
 import Table from "../../../components/Table";
 import Select from "../../../components/Select";
 import DatePicker from "../../../components/DatePicker";
 import Modal from "../../../components/Modal";
+import DetailsView from "../../../components/DetailsView";
 import { useFetch, usePatch, useToast } from "../../../hooks";
-import { formatError, formatDateForDb } from "../../../helpers";
+import { formatError, formatDateForDb, formatDate, formatTime, formatDateTime } from "../../../helpers";
 
 const WebsiteAppointments = () => {
   const addToast = useToast();
@@ -136,149 +140,54 @@ const WebsiteAppointments = () => {
   };
 
   const openViewModal = (appointment) => {
+    const statusChip = { label: appointment.status, color: getStatusColor(appointment.status) };
     const component = (
-      <div style={{ padding: "20px" }}>
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12 }}>
-            <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
-              <Typography variant="h6" gutterBottom>
-                Appointment Details
-              </Typography>
-              {isNewAppointment(appointment) && (
-                <Chip
-                  icon={<NewIcon />}
-                  label="New Appointment"
-                  color="primary"
-                  size="small"
-                  sx={{
-                    bgcolor: '#667eea',
-                    fontWeight: 600,
-                  }}
-                />
-              )}
-            </Stack>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Name
-            </Typography>
-            <Typography variant="body1">
-              {appointment.first_name} {appointment.last_name}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Email
-            </Typography>
-            <Typography variant="body1">{appointment.email}</Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Phone
-            </Typography>
-            <Typography variant="body1">{appointment.phone}</Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Preferred Date
-            </Typography>
-            <Typography variant="body1">
-              {appointment.preferred_date
-                ? new Date(appointment.preferred_date).toLocaleDateString()
-                : "N/A"}
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Preferred Time
-            </Typography>
-            <Typography variant="body1">{appointment.preferred_time || "N/A"}</Typography>
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Reason
-            </Typography>
-            <Typography variant="body1">{appointment.reason || "N/A"}</Typography>
-          </Grid>
-          {appointment.message && (
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="subtitle2" color="text.secondary">
-                Message
-              </Typography>
-              <Typography variant="body1">{appointment.message}</Typography>
-            </Grid>
-          )}
-          {appointment.admin_reply && (
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="subtitle2" color="text.secondary">
-                Admin Reply
-              </Typography>
-              <Typography variant="body1">{appointment.admin_reply}</Typography>
-              {appointment.replied_by_user && (
-                <Typography variant="caption" color="text.secondary">
-                  Replied by: {appointment.replied_by_user.full_name} on{" "}
-                  {appointment.replied_at
-                    ? new Date(appointment.replied_at).toLocaleString()
-                    : "N/A"}
-                </Typography>
-              )}
-            </Grid>
-          )}
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Status
-            </Typography>
-            <Chip
-              label={appointment.status}
-              color={getStatusColor(appointment.status)}
-              size="small"
-            />
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Submitted At
-            </Typography>
-            <Typography variant="body1">
-              {appointment.created_at
-                ? new Date(appointment.created_at).toLocaleString()
-                : "N/A"}
-            </Typography>
-            {isNewAppointment(appointment) && (
-              <Typography variant="caption" sx={{ color: '#667eea', fontWeight: 600, display: 'block', mt: 0.5 }}>
-                This appointment was recently created
-              </Typography>
-            )}
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-              {isUpcomingAppointment(appointment) && (
-                <Chip
-                  icon={<ScheduleIcon />}
-                  label="Upcoming"
-                  size="small"
-                  sx={{
-                    bgcolor: '#E8F4F8',
-                    color: '#667eea',
-                    fontWeight: 600,
-                  }}
-                />
-              )}
-              {isPastAppointment(appointment) && (
-                <Chip
-                  icon={<ScheduleIcon />}
-                  label="Past Appointment"
-                  size="small"
-                  sx={{
-                    bgcolor: '#f5f5f5',
-                    color: '#666',
-                    fontWeight: 600,
-                  }}
-                />
-              )}
-            </Stack>
-          </Grid>
-        </Grid>
-      </div>
+      <DetailsView
+        header={{
+          title: [appointment.first_name, appointment.last_name].filter(Boolean).join(" "),
+          subtitle: `Submitted ${appointment.created_at ? formatDateTime(appointment.created_at) : "-"}`,
+          icon: <CalendarIcon />,
+          chips: [
+            statusChip,
+            ...(isNewAppointment(appointment) ? [{ label: "New", color: "primary", icon: <NewIcon /> }] : []),
+            ...(isUpcomingAppointment(appointment) ? [{ label: "Upcoming", color: "info", icon: <ScheduleIcon /> }] : []),
+            ...(isPastAppointment(appointment) ? [{ label: "Past", icon: <ScheduleIcon /> }] : []),
+          ],
+        }}
+        sections={[
+          {
+            title: "Contact",
+            items: [
+              { label: "Phone", value: appointment.phone, icon: <PhoneIcon /> },
+              { label: "Email", value: appointment.email, icon: <EmailIcon /> },
+            ],
+          },
+          {
+            title: "Appointment",
+            items: [
+              { label: "Preferred Date", value: appointment.preferred_date ? formatDate(appointment.preferred_date) : null, icon: <CalendarIcon /> },
+              { label: "Preferred Time", value: appointment.preferred_time ? formatTime(appointment.preferred_time) : null, icon: <ScheduleIcon /> },
+              { label: "Reason", value: appointment.reason, icon: <ReasonIcon />, wide: true },
+              { label: "Message", value: appointment.message, icon: <MessageIcon />, wide: true, hidden: !appointment.message },
+            ],
+          },
+          ...(appointment.admin_reply
+            ? [{
+                title: "Reply",
+                items: [
+                  {
+                    label: appointment.replied_by_user
+                      ? `Replied by ${appointment.replied_by_user.full_name}${appointment.replied_at ? ` on ${formatDateTime(appointment.replied_at)}` : ""}`
+                      : "Reply",
+                    value: appointment.admin_reply,
+                    icon: <ReplyIcon />,
+                    wide: true,
+                  },
+                ],
+              }]
+            : []),
+        ]}
+      />
     );
     modalRef.current.open("Appointment Details", component, "md");
   };
@@ -446,7 +355,7 @@ const WebsiteAppointments = () => {
                   <Stack direction="row" spacing={1} alignItems="center">
                     <Typography variant="body2">
                       {item.preferred_date
-                        ? new Date(item.preferred_date).toLocaleDateString()
+                        ? formatDate(item.preferred_date)
                         : "N/A"}
                     </Typography>
                     {isUpcomingAppointment(item) && (
@@ -471,7 +380,7 @@ const WebsiteAppointments = () => {
               {
                 field: "preferred_time",
                 headerName: "Preferred Time",
-                valueGetter: (item) => item.preferred_time || "N/A",
+                valueGetter: (item) => (item.preferred_time ? formatTime(item.preferred_time) : "N/A"),
               },
               {
                 field: "status",
@@ -489,7 +398,7 @@ const WebsiteAppointments = () => {
                 headerName: "Submitted At",
                 valueGetter: (item) =>
                   item.created_at
-                    ? new Date(item.created_at).toLocaleString()
+                    ? formatDateTime(item.created_at)
                     : "N/A",
               },
               {

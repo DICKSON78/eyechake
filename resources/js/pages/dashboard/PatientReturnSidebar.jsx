@@ -25,11 +25,16 @@ import {
   RefreshRounded as RefreshIcon,
   CalendarTodayRounded as CalendarIcon,
   ScheduleRounded as ScheduleIcon,
+  PhoneRounded as PhoneIcon,
+  PersonRounded as PersonIcon,
+  MedicalServicesRounded as DoctorIcon,
+  StickyNote2Rounded as NotesIcon,
 } from "@mui/icons-material";
 import { blue, orange, red, teal } from "@mui/material/colors";
 import { useFetch, useToast } from "../../hooks";
 import { formatError, formatDate } from "../../helpers";
 import Modal from "../../components/Modal";
+import DetailsView from "../../components/DetailsView";
 
 const PatientReturnSidebar = () => {
   const navigate = useNavigate();
@@ -74,7 +79,7 @@ const PatientReturnSidebar = () => {
   useEffect(() => {
     // Refresh every 5 minutes
     const interval = setInterval(() => {
-      handleFetch();
+      if (!document.hidden) handleFetch();
     }, 300000);
 
     return () => clearInterval(interval);
@@ -82,98 +87,34 @@ const PatientReturnSidebar = () => {
 
   const handleViewPatient = (patient) => {
     setSelectedPatient(patient);
+    const statusLabel = patient.status === "today" ? "Returns today" : patient.status === "overdue" ? "Overdue" : "Upcoming";
+    const statusColor = patient.status === "today" ? "warning" : patient.status === "overdue" ? "error" : "info";
     const patientDetails = (
-      <Box sx={{ p: 2 }}>
-        <Typography variant="h6" gutterBottom fontWeight="bold">
-          Patient Details
-        </Typography>
-        <Divider sx={{ mb: 2 }} />
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              Patient Name
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.patient_name || patient.patient?.full_name || "N/A"}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              Phone Number
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.phone || patient.patient?.phone_number || "N/A"}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              Age
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.age || patient.patient?.age || "N/A"}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              Gender
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.gender || patient.patient?.gender || "N/A"}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              Return Date
-            </Typography>
-            <Typography variant="body1" fontWeight="medium">
-              {patient.returnDate || (patient.to_return_date ? formatDate(patient.to_return_date) : "N/A")}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              Status
-            </Typography>
-            <Chip
-              label={
-                patient.status === "today"
-                  ? "Today"
-                  : patient.status === "overdue"
-                  ? "Overdue"
-                  : "Upcoming"
-              }
-              color={
-                patient.status === "today"
-                  ? "warning"
-                  : patient.status === "overdue"
-                  ? "error"
-                  : "info"
-              }
-              size="small"
-            />
-          </Box>
-        </Box>
-        <Box sx={{ mt: 2 }}>
-          <Typography variant="caption" color="text.secondary">
-            Notes
-          </Typography>
-          <Typography variant="body2" sx={{ mt: 0.5 }}>
-            {patient.remarks || patient.notes || "No notes available"}
-          </Typography>
-        </Box>
-        {patient.doctor && (
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="caption" color="text.secondary">
-              Doctor
-            </Typography>
-            <Typography variant="body2" sx={{ mt: 0.5 }}>
-              {patient.doctor}
-            </Typography>
-          </Box>
-        )}
-      </Box>
+      <DetailsView
+        header={{
+          title: patient.patient_name || patient.patient?.full_name,
+          subtitle: patient.patient_number ? `Patient #${patient.patient_number}` : "Patient to return",
+          chips: [{ label: statusLabel, color: statusColor, icon: <ScheduleIcon /> }],
+        }}
+        sections={[
+          {
+            items: [
+              { label: "Phone Number", value: patient.phone || patient.patient?.phone_number, icon: <PhoneIcon /> },
+              {
+                label: "Gender & Age",
+                value: [patient.gender || patient.patient?.gender, (patient.age || patient.patient?.age) ? `${patient.age || patient.patient?.age} years` : null].filter(Boolean).join(" · "),
+                icon: <PersonIcon />,
+              },
+              { label: "Return Date", value: patient.returnDate || (patient.to_return_date ? formatDate(patient.to_return_date) : null), icon: <CalendarIcon /> },
+              { label: "Doctor", value: patient.doctor, icon: <DoctorIcon /> },
+              { label: "Notes", value: patient.remarks || patient.notes, icon: <NotesIcon />, wide: true },
+            ],
+          },
+        ]}
+      />
     );
 
-    modalRef.current.open("Patient Details", patientDetails, "sm");
+    modalRef.current.open("Patient Details", patientDetails, "md");
   };
 
   const getStatusColor = (status) => {

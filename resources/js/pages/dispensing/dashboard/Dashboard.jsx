@@ -35,6 +35,8 @@ import InfoCard from "../../dashboard/InfoCard";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, getWeekStartDate, getWeekEndDate } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import MedicationSectionIcon from "@mui/icons-material/MedicationRounded";
 const Dashboard = () => {
   const navigate = useNavigate();
   const addToast = useToast();
@@ -105,10 +107,10 @@ const Dashboard = () => {
       />
       {!loading && data ? (
         <React.Fragment>
-          <Grid
+          <DashboardSection title="Dispensing Overview" icon={<MedicationSectionIcon />}>
+            <Grid
             container
             spacing={{ xs: 2, sm: 2, md: 3 }}
-            sx={{ mb: 4 }}
           >
             <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
               <InfoCard
@@ -147,6 +149,7 @@ const Dashboard = () => {
               />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           <Grid container spacing={{ xs: 2, sm: 3, md: 4 }}>
             <Grid size={{ xs: 12, lg: 8 }}>

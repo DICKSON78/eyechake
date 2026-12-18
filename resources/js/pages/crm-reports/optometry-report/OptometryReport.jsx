@@ -12,6 +12,8 @@ import ChartWrapper from '../../../components/ChartWrapper';
 import Page from '../../../components/Page';
 import { green, orange, blue, purple, red } from '@mui/material/colors';
 
+import DashboardSection from "../../../components/DashboardSection";
+import VisibilitySectionIcon from "@mui/icons-material/VisibilityRounded";
 const OptometryReport = () => {
   const today = formatDateForDb(new Date());
   const monthStart = new Date(); monthStart.setDate(1);
@@ -71,7 +73,8 @@ const OptometryReport = () => {
           </Box>
         </Paper>
 
-        <Grid container spacing={3} sx={{ mb: 4 }}>
+        <DashboardSection title="Optometry Summary" icon={<VisibilitySectionIcon />}>
+          <Grid container spacing={3}>
           <Grid item xs={12} sm={6} md={3}>
             <InfoCard title="Total Consultations" count={numberFormat(summary.total_consultations || 0)} icon={<EyeIcon />} color={blue[500]} />
           </Grid>
@@ -85,6 +88,7 @@ const OptometryReport = () => {
             <InfoCard title="Return Patient %" count={returnPatientKPI.formatted_result} icon={<ReturnIcon />} color={orange[500]} />
           </Grid>
         </Grid>
+        </DashboardSection>
 
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid size={{ xs: 12, md: 6 }}>

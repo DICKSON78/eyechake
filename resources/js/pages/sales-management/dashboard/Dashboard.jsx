@@ -16,6 +16,8 @@ import KPIReportCardTable from '../../../components/reports/KPIReportCardTable';
 import { useFetch, useToast } from '../../../hooks';
 import { formatError, numberFormat, formatDateForDb } from '../../../helpers';
 
+import DashboardSection from "../../../components/DashboardSection";
+import TrendingUpSectionIcon from "@mui/icons-material/TrendingUpRounded";
 const KPICard = ({ kpi }) => {
   const percentage = kpi.target > 0 ? Math.min(100, Math.round((kpi.result / kpi.target) * 100)) : 0;
   const color = percentage >= 100 ? green[500] : percentage >= 75 ? orange[500] : red[500];
@@ -112,7 +114,8 @@ const Dashboard = () => {
     >
       <Typography variant='h4' fontWeight={700} sx={{ mb: 3 }}>Sales Management Dashboard</Typography>
 
-      <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
+      <DashboardSection title="Sales Overview" icon={<TrendingUpSectionIcon />}>
+        <Grid container spacing={{ xs: 2, md: 3 }}>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <InfoCard
             title='Sales Performance'
@@ -134,6 +137,7 @@ const Dashboard = () => {
           />
         </Grid>
       </Grid>
+      </DashboardSection>
 
       {/* KPI Report Cards */}
       {kpis.length>0 && <KPIReportCardTable 

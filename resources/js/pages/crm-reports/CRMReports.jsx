@@ -7,8 +7,6 @@ import {
   Typography,
   Avatar,
   Box,
-  Paper,
-  LinearProgress,
   Chip,
   IconButton,
   Tooltip,
@@ -23,10 +21,9 @@ import {
   TrendingUp as TrendingIcon,
   ShoppingCart as SalesIcon,
   Visibility as EyeIcon,
-  Analytics as AnalyticsIcon,
   Campaign as CampaignIcon
 } from '@mui/icons-material';
-import Page from '../../components/Page';
+import Page, { Header as PageHeader } from '../../components/Page';
 import { useAuth } from '../../hooks';
 import { hasPrivilege, isAdmin } from '../../helpers/privileges';
 
@@ -108,129 +105,13 @@ const CRMReports = () => {
       ]}
     >
       <Box sx={{ p: 3 }}>
-        {/* Header */}
-        <Paper 
-          elevation={3} 
-          sx={{ 
-            p: 4, 
-            mb: 4, 
-            borderRadius: 2,
-            background: 'linear-gradient(135deg, #1976d2 0%, #2196f3 100%)',
-            color: 'white'
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-            <Box>
-              <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 1 }}>
-                CRM Analytics Dashboard
-              </Typography>
-              <Typography variant="body1" sx={{ opacity: 0.9, maxWidth: 600 }}>
-                Comprehensive CRM analytics with five specialized reports: Performance metrics, Contact analytics, Lead conversion tracking, Optometry performance, and Sales analytics
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mt: 2 }}>
-                <Chip
-                  label="Real-time Data"
-                  color="success"
-                  size="small"
-                  sx={{ fontWeight: 'bold' }}
-                />
-                <Chip
-                  label="Database Driven"
-                  color="info"
-                  size="small"
-                  sx={{ fontWeight: 'bold' }}
-                />
-                {canEditReports && (
-                  <Chip
-                    label="Full Access"
-                    color="warning"
-                    size="small"
-                    sx={{ fontWeight: 'bold' }}
-                  />
-                )}
-              </Box>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 2 }}>
-              <Avatar
-                sx={{
-                  bgcolor: 'rgba(255,255,255,0.2)',
-                  width: 56,
-                  height: 56,
-                  fontSize: 28
-                }}
-              >
-                <AnalyticsIcon />
-              </Avatar>
-            </Box>
-          </Box>
-        </Paper>
-
-        {/* Stats Overview */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid item xs={12} sm={6} md={3}>
-            <Paper elevation={2} sx={{ p: 3, textAlign: 'center', borderRadius: 2 }}>
-              <Typography variant="h3" color="primary.main" sx={{ fontWeight: 'bold', mb: 1 }}>
-                3
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Active Reports
-              </Typography>
-              <LinearProgress 
-                variant="determinate" 
-                value={100} 
-                sx={{ mt: 2, height: 6, borderRadius: 3 }} 
-              />
-            </Paper>
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <Paper elevation={2} sx={{ p: 3, textAlign: 'center', borderRadius: 2 }}>
-              <Typography variant="h3" color="success.main" sx={{ fontWeight: 'bold', mb: 1 }}>
-                100%
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Data Accuracy
-              </Typography>
-              <LinearProgress 
-                variant="determinate" 
-                value={100} 
-                color="success"
-                sx={{ mt: 2, height: 6, borderRadius: 3 }} 
-              />
-            </Paper>
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <Paper elevation={2} sx={{ p: 3, textAlign: 'center', borderRadius: 2 }}>
-              <Typography variant="h3" color="info.main" sx={{ fontWeight: 'bold', mb: 1 }}>
-                Real-time
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Updates
-              </Typography>
-              <LinearProgress 
-                variant="determinate" 
-                value={100} 
-                color="info"
-                sx={{ mt: 2, height: 6, borderRadius: 3 }} 
-              />
-            </Paper>
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <Paper elevation={2} sx={{ p: 3, textAlign: 'center', borderRadius: 2 }}>
-              <Typography variant="h3" color="warning.main" sx={{ fontWeight: 'bold', mb: 1 }}>
-                Live
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Analytics
-              </Typography>
-              <LinearProgress 
-                variant="determinate" 
-                value={100} 
-                color="warning"
-                sx={{ mt: 2, height: 6, borderRadius: 3 }} 
-              />
-            </Paper>
-          </Grid>
-        </Grid>
+        {/* Same page header as the other pages. */}
+        <Card sx={{ mb: 3 }}>
+          <PageHeader
+            title="CRM Analytics"
+            subtitle="Performance, contacts, lead conversion, optometry and sales reports for this clinic"
+          />
+        </Card>
 
         {/* Report Cards */}
         <Grid container spacing={3}>

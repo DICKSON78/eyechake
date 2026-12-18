@@ -17,9 +17,13 @@ import {
 } from "@mui/icons-material";
 
 import Page from "../../../components/Page";
+import InfoCard from "../../dashboard/InfoCard";
+import { blue, cyan, green, orange, purple, red } from "@mui/material/colors";
 import { useFetch, useToast } from "../../../hooks";
 import { formatError, numberFormat, hasReportAccess } from "../../../helpers";
 
+import DashboardSection from "../../../components/DashboardSection";
+import AssessmentSectionIcon from "@mui/icons-material/AssessmentRounded";
 const CommunicationAnalytics = () => {
   const addToast = useToast();
   const navigate = useNavigate();
@@ -98,60 +102,22 @@ const CommunicationAnalytics = () => {
       {!loading && data ? (
         <React.Fragment>
           {/* Summary Cards */}
-          <Grid container spacing={3} sx={{ mb: 3 }}>
+          <DashboardSection title="Communication Summary" icon={<AssessmentSectionIcon />}>
+            <Grid container spacing={3}>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <AnalyticsIcon sx={{ fontSize: 40, color: 'primary.main', mb: 1 }} />
-                  <Typography variant="h4" color="primary">
-                    {numberFormat(data.summary.total_communications || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Communications
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Total Communications" count={<>{numberFormat(data.summary.total_communications || 0)}</>} icon={<AnalyticsIcon />} color={blue[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <CallIcon sx={{ fontSize: 40, color: 'success.main', mb: 1 }} />
-                  <Typography variant="h4" color="success.main">
-                    {numberFormat(data.summary.successful_communications || 0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Successful
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Successful" count={<>{numberFormat(data.summary.successful_communications || 0)}</>} icon={<CallIcon />} color={green[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <EmailIcon sx={{ fontSize: 40, color: 'warning.main', mb: 1 }} />
-                  <Typography variant="h4" color="warning.main">
-                    {((data.summary.response_rate || 0) * 100).toFixed(1)}%
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Response Rate
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Response Rate" count={<>{((data.summary.response_rate || 0) * 100).toFixed(1)}%</>} icon={<EmailIcon />} color={orange[500]} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                  <SmsIcon sx={{ fontSize: 40, color: 'info.main', mb: 1 }} />
-                  <Typography variant="h4" color="info.main">
-                    {data.summary.average_response_time || 0}h
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Avg Response Time
-                  </Typography>
-                </CardContent>
-              </Card>
+              <InfoCard title="Avg Response Time" count={<>{data.summary.average_response_time || 0}h</>} icon={<SmsIcon />} color={cyan[500]} />
             </Grid>
           </Grid>
+          </DashboardSection>
 
           {/* Communication Details */}
           <Grid container spacing={3}>

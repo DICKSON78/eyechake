@@ -70,7 +70,7 @@ const PerformanceTargets = () => {
         />
         <Divider />
         <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-          <Tabs value={activeTab} onChange={(e, val) => setActiveTab(val)} sx={{ px: 2 }}>
+          <Tabs value={activeTab} onChange={(e, val) => setActiveTab(val)} sx={{ px: 2, py: 1.5 }}>
             {DEPARTMENTS.map((dept) => (<Tab key={dept.key} label={dept.label} />))}
           </Tabs>
         </Box>

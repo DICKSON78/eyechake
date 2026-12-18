@@ -286,7 +286,7 @@ const Dashboard = ({ setSmsBalance }) => {
   // Auto-refresh every 30 seconds for real-time updates
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!loading) {
+      if (!loading && !document.hidden) {
         fetchDirector();
         fetchFinancial();
       }

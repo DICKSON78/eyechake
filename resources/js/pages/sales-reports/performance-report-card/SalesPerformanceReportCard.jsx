@@ -21,6 +21,8 @@ import Page from '../../../components/Page';
 import KPIReportCardTable from '../../../components/reports/KPIReportCardTable';
 import { green, orange, red, blue, purple, cyan, teal, yellow, grey } from '@mui/material/colors';
 
+import DashboardSection from "../../../components/DashboardSection";
+import InsightsSectionIcon from "@mui/icons-material/InsightsRounded";
 // Safe toast helper
 const safeToast = (fn, message) => {
   if (fn && typeof fn === 'function') {
@@ -260,7 +262,8 @@ const SalesPerformanceReportCard = ({ user, editable = false, refreshTrigger = n
         </Paper>
 
         {/* Summary Cards */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
+        <DashboardSection title="Key Indicators" icon={<InsightsSectionIcon />}>
+          <Grid container spacing={3}>
           {calculatedData?.kpis?.map((kpi) => {
             const icons = {
               average_glass_daily_sales: <MoneyIcon />,
@@ -282,6 +285,7 @@ const SalesPerformanceReportCard = ({ user, editable = false, refreshTrigger = n
             );
           })}
         </Grid>
+        </DashboardSection>
 
         {/* KPI Table */}
         <KPIReportCardTable

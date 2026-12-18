@@ -149,6 +149,19 @@ export const formatDate = (date) => {
   return moment(date).format("MMM DD, YYYY");
 };
 
+/** "10:00" or "10:00:00" -> "10:00 AM". */
+export const formatTime = (time) => {
+  if (!time) return "-";
+  const parsed = moment(String(time), ["HH:mm:ss", "HH:mm", moment.ISO_8601]);
+  return parsed.isValid() ? parsed.format("hh:mm A") : String(time);
+};
+
+/** A moment in time in the same style as formatDate: "Dec 18, 2026, 12:33 AM". */
+export const formatDateTime = (date) => {
+  if (!date) return "-";
+  return moment(date).format("MMM DD, YYYY, hh:mm A");
+};
+
 /**
  * Get the start date of the current week (Monday).
  * @param date {Date|String} - Optional date, defaults to current date
