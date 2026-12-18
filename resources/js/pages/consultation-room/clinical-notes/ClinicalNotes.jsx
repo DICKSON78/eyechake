@@ -81,8 +81,14 @@ const Subheader = ({ title, sx }) => {
   );
 };
 
+// MUI TextField hands onChange an event; keep the text only (a value passes through).
+const fieldValue = (input) => (input && input.target ? input.target.value : input);
+
 const ClinicalNotes = ({ patient, consultation }) => {
-  const { showSuccess, showError, addToast } = useToast();
+  // useToast returns addToast itself.
+  const addToast = useToast();
+  const showSuccess = (message) => addToast({ message, severity: "success" });
+  const showError = (message) => addToast({ message, severity: "error" });
   const navigate = useNavigate();
   const { refreshNotificationsImmediately } = useNotificationContext();
 
@@ -709,7 +715,7 @@ const ClinicalNotes = ({ patient, consultation }) => {
                     rows={3}
                     placeholder="Enter doctor comment to appear on sick sheet"
                     value={sickSheetFormData.doctor_comment}
-                    onChange={(value) => setSickSheetFormData({ ...sickSheetFormData, doctor_comment: value })}
+                    onChange={(input) => setSickSheetFormData({ ...sickSheetFormData, doctor_comment: fieldValue(input) })}
                   />
                 </Grid>
                 {/* Dates removed — sick sheet only requires doctor comment */}
@@ -788,7 +794,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                         size="small"
                         placeholder="Chief Complaint"
                         defaultValue={formData.chief_complaint}
-                        onChange={(value) => {
+                        onChange={(input) => {
+                          const value = fieldValue(input);
                           setFormData({ ...formData, chief_complaint: value });
                           autoSave("chief_complaint", value);
                         }}
@@ -811,7 +818,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                         size="small"
                         placeholder="History of Present Illness"
                         defaultValue={formData.history_present_illness}
-                        onChange={(value) => {
+                        onChange={(input) => {
+                          const value = fieldValue(input);
                           setFormData({
                             ...formData,
                             history_present_illness: value,
@@ -837,7 +845,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                         size="small"
                         placeholder="Family History"
                         defaultValue={formData.family_history}
-                        onChange={(value) => {
+                        onChange={(input) => {
+                          const value = fieldValue(input);
                           setFormData({ ...formData, family_history: value });
                           autoSave("family_history", value);
                         }}
@@ -882,7 +891,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                         size="small"
                         placeholder="General Health"
                         defaultValue={formData.general_health}
-                        onChange={(value) => {
+                        onChange={(input) => {
+                          const value = fieldValue(input);
                           setFormData({ ...formData, general_health: value });
                           autoSave("general_health", value);
                         }}
@@ -905,7 +915,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                         size="small"
                         placeholder="Family Ocular History"
                         defaultValue={formData.family_ocular_history}
-                        onChange={(value) => {
+                        onChange={(input) => {
+                          const value = fieldValue(input);
                           setFormData({
                             ...formData,
                             family_ocular_history: value,
@@ -931,7 +942,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                         size="small"
                         placeholder="Family General History"
                         defaultValue={formData.family_general_history}
-                        onChange={(value) => {
+                        onChange={(input) => {
+                          const value = fieldValue(input);
                           setFormData({
                             ...formData,
                             family_general_history: value,
@@ -1084,7 +1096,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                       rows={6}
                       variant="outlined"
                       defaultValue={formData.remarks}
-                      onChange={(value) => {
+                      onChange={(input) => {
+                        const value = fieldValue(input);
                         setFormData({ ...formData, remarks: value });
                         autoSave("remarks", value);
                       }}
@@ -1131,7 +1144,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                       rows={6}
                       variant="outlined"
                       defaultValue={formData.doctor_comments_remarks}
-                      onChange={(value) => {
+                      onChange={(input) => {
+                        const value = fieldValue(input);
                         setFormData({ ...formData, doctor_comments_remarks: value });
                         autoSave("doctor_comments_remarks", value);
                       }}
@@ -1362,7 +1376,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
                           multiline
                           rows={2}
                           value={formData.return_reason || ''}
-                          onChange={(value) => {
+                          onChange={(input) => {
+                            const value = fieldValue(input);
                             setFormData({ ...formData, return_reason: value });
                             autoSave("return_reason", value);
                           }}

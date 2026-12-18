@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Avatar,
   Box,
   Card,
   CardContent,
-  Chip,
   Divider,
   Grid,
   Stack,
@@ -16,70 +16,104 @@ import {
   Typography,
 } from "@mui/material";
 
-import { getAge } from "../../../helpers";
+import { formatDate, formatDateTime, getAge } from "../../../helpers";
+import { DetailItem } from "../../../components/DetailsView";
+import AgeIcon from "@mui/icons-material/CakeRounded";
+import GenderIcon from "@mui/icons-material/WcRounded";
+import PhoneIcon from "@mui/icons-material/PhoneRounded";
+import PlaceIcon from "@mui/icons-material/PlaceRounded";
+import PaymentIcon from "@mui/icons-material/PaymentsRounded";
+import ItemIcon from "@mui/icons-material/MedicalServicesRounded";
+import DoctorIcon from "@mui/icons-material/PersonRounded";
+import GlassIcon from "@mui/icons-material/VisibilityRounded";
+import ReturnIcon from "@mui/icons-material/ReplayRounded";
+import EventIcon from "@mui/icons-material/EventRounded";
 import useFetch from "../../../hooks/useFetch";
 
-const Subheader = ({ title, style }) => {
-  return (
-    <Typography
-      variant="subtitle1"
-      sx={{
-        paddingVertical: { xs: 0.75, sm: 1 },
-        paddingHorizontal: { xs: 1.5, sm: 2 },
-        color: "#fff",
-        backgroundColor: "#039be5",
-        borderRadius: 2,
-        fontWeight: "bold",
-        fontSize: { xs: "0.875rem", sm: "1rem" },
-        wordBreak: "break-word",
-        ...style,
-      }}
-    >
-      {title}
-    </Typography>
-  );
+const PDF_BLUE = "#039be5";
+const PDF_LINE = "1px solid #666666";
+
+/** Section title: the blue bar of the printed clinical note (PatientFilePDF). */
+const Subheader = ({ title, style }) => (
+  <Typography
+    component="div"
+    sx={{
+      bgcolor: PDF_BLUE,
+      color: "#fff",
+      fontSize: 13,
+      fontWeight: 500,
+      lineHeight: 1.4,
+      px: 1.5,
+      py: 0.5,
+      borderRadius: "5px",
+      wordBreak: "break-word",
+      ...style,
+    }}
+  >
+    {title}
+  </Typography>
+);
+
+/** Tables and text as in the PDF: thin dark lines, grey heading rows, small print, no cards. */
+const pdfLook = {
+  "& .MuiCard-root, & .MuiTableContainer-root": {
+    boxShadow: "none !important",
+    border: "none !important",
+    borderRadius: 0,
+    bgcolor: "transparent",
+  },
+  "& .MuiTable-root": { borderCollapse: "collapse" },
+  "& .MuiTableRow-root:hover": { backgroundColor: "inherit !important" },
+  "& .MuiTableCell-root": {
+    border: `${PDF_LINE} !important`,
+    px: 1,
+    py: 0.5,
+    fontSize: 13,
+    lineHeight: 1.45,
+    color: "text.primary",
+    verticalAlign: "top",
+  },
+  "& .MuiTableHead-root .MuiTableCell-root, & .pdf-grey .MuiTableCell-root": {
+    backgroundColor: "#F5F5F5 !important",
+    fontWeight: "bold",
+  },
+  "& .MuiTableHead-root .pdf-caption .MuiTableCell-root": { backgroundColor: "#fff !important" },
 };
 
-const DiagnosisCard = ({ title, diagnosisType, items }) => {
-  return (
-    <Card sx={{ mb: 2 }}>
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-        <Typography variant="h6" gutterBottom sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}>
-          {title}
-        </Typography>
-        <TableContainer
-          sx={{
-            overflowX: 'auto',
-            '& .MuiTable-root': {
-              minWidth: 400,
-            }
-          }}
-        >
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontWeight: "bold" }}>S/N</TableCell>
-                <TableCell sx={{ fontWeight: "bold" }}>Disease Name</TableCell>
-                <TableCell sx={{ fontWeight: "bold" }}>Disease Code</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(items || [])
-                .filter((e) => e.diagnosis_type === diagnosisType)
-                .map((item, index) => (
-                  <TableRow key={index}>
-                    <TableCell>{index + 1}</TableCell>
-                    <TableCell sx={{ wordBreak: 'break-word' }}>{item.disease?.name}</TableCell>
-                    <TableCell>{item.disease?.code}</TableCell>
-                  </TableRow>
-                ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </CardContent>
-    </Card>
-  );
-};
+/** A table whose first row is its title, as the PDF draws Diagnosis, Medicine, ... */
+const CaptionRow = ({ title, span }) => (
+  <TableRow className="pdf-caption">
+    <TableCell colSpan={span} sx={{ fontWeight: "bold" }}>
+      {title}
+    </TableCell>
+  </TableRow>
+);
+
+const DiagnosisCard = ({ title, diagnosisType, items }) => (
+  <TableContainer sx={{ overflowX: "auto" }}>
+    <Table size="small" className="no-hover-highlight">
+      <TableHead>
+        <CaptionRow title={title} span={3} />
+        <TableRow>
+          <TableCell sx={{ fontWeight: "bold", width: "15%" }}>S/N</TableCell>
+          <TableCell sx={{ fontWeight: "bold" }}>Disease Name</TableCell>
+          <TableCell sx={{ fontWeight: "bold" }}>Disease Code</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {(items || [])
+          .filter((e) => e.diagnosis_type === diagnosisType)
+          .map((item, index) => (
+            <TableRow key={index}>
+              <TableCell>{index + 1}</TableCell>
+              <TableCell sx={{ wordBreak: "break-word" }}>{item.disease?.name}</TableCell>
+              <TableCell>{item.disease?.code}</TableCell>
+            </TableRow>
+          ))}
+      </TableBody>
+    </Table>
+  </TableContainer>
+);
 
 const ConsultationItemsCard = ({ title, consultationType, items }) => {
   const getStatusLabel = (status) => {
@@ -97,66 +131,41 @@ const ConsultationItemsCard = ({ title, consultationType, items }) => {
   };
 
   return (
-    <Card sx={{ mb: 2 }}>
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-        <Typography variant="h6" gutterBottom sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}>
-          {title}
-        </Typography>
-        <TableContainer
-          sx={{
-            overflowX: 'auto',
-            '& .MuiTable-root': {
-              minWidth: 500,
-            }
-          }}
-        >
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontWeight: "bold" }}>S/N</TableCell>
-                <TableCell sx={{ fontWeight: "bold" }}>Item Name</TableCell>
-                <TableCell sx={{ fontWeight: "bold" }}>Qty</TableCell>
-                {consultationType === "Pharmacy" && (
-                  <TableCell sx={{ fontWeight: "bold" }}>Dosage</TableCell>
-                )}
-                {consultationType !== "Pharmacy" && (
-                  <TableCell sx={{ fontWeight: "bold" }}>Comments</TableCell>
-                )}
-                <TableCell sx={{ fontWeight: "bold" }}>Status</TableCell>
+    <TableContainer sx={{ overflowX: "auto" }}>
+      <Table size="small" className="no-hover-highlight">
+        <TableHead>
+          <CaptionRow title={title} span={5} />
+          <TableRow>
+            <TableCell sx={{ fontWeight: "bold", width: "10%" }}>S/N</TableCell>
+            <TableCell sx={{ fontWeight: "bold" }}>Item Name</TableCell>
+            <TableCell sx={{ fontWeight: "bold" }}>Qty</TableCell>
+            <TableCell sx={{ fontWeight: "bold" }}>
+              {consultationType === "Pharmacy" ? "Dosage" : "Comments"}
+            </TableCell>
+            <TableCell sx={{ fontWeight: "bold" }}>Status</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {(items || [])
+            .filter((e) => e.consultation_type && e.consultation_type.name === consultationType)
+            .map((item, index) => (
+              <TableRow key={index}>
+                <TableCell>{index + 1}</TableCell>
+                <TableCell sx={{ wordBreak: "break-word" }}>{item.item?.name || "N/A"}</TableCell>
+                <TableCell>{item.quantity}</TableCell>
+                <TableCell sx={{ wordBreak: "break-word" }}>
+                  {consultationType === "Pharmacy" ? item.dosage : item.comments}
+                </TableCell>
+                <TableCell>{getStatusLabel(item.status)}</TableCell>
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {(items || [])
-                .filter((e) => e.consultation_type && e.consultation_type.name === consultationType)
-                .map((item, index) => (
-                  <TableRow key={index}>
-                    <TableCell>{index + 1}</TableCell>
-                    <TableCell sx={{ wordBreak: 'break-word' }}>{item.item.name}</TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    {consultationType === "Pharmacy" && (
-                      <TableCell sx={{ wordBreak: 'break-word' }}>{item.dosage}</TableCell>
-                    )}
-                    {consultationType !== "Pharmacy" && (
-                      <TableCell sx={{ wordBreak: 'break-word' }}>{item.comments}</TableCell>
-                    )}
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        label={getStatusLabel(item.status)}
-                        color={item.status === "Served" ? "success" : "warning"}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </CardContent>
-    </Card>
+            ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 };
 
-const PatientFileView = ({ consultationId, patient, ...rest }) => {
+const PatientFileView = ({ consultationId, patient: patientProp, ...rest }) => {
   const [loading, setLoading] = useState(false);
 
   const {
@@ -179,35 +188,25 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
     false,
     null,
     (response) => {
-      console.log('PatientFileView API Response:', response);
       const result = response?.data?.data ?? response?.data;
-      console.log('PatientFileView Consultation Data:', result);
       return result;
     }
   );
 
   // Auto-fetch consultation data when component mounts
   useEffect(() => {
-    console.log('PatientFileView - useEffect triggered', { consultationId, patientId: patient?.id, consultation, loadingConsultation, consultationError });
     if (consultationId && !consultation && !loadingConsultation) {
-      console.log('PatientFileView - Calling handleFetch');
       handleFetch();
     }
-  }, [consultationId, patient?.id, consultation, loadingConsultation, handleFetch]);
+  }, [consultationId, patientProp?.id, consultation, loadingConsultation, handleFetch]);
 
-  // Debug logging for consultation data
-  useEffect(() => {
-    console.log('PatientFileView - Consultation data updated:', consultation);
-    console.log('PatientFileView - Loading state:', loadingConsultation);
-    console.log('PatientFileView - Error state:', consultationError);
-  }, [consultation, loadingConsultation, consultationError]);
 
   const renderHistoryTaking = () => {
     if (!consultation) return null;
 
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="History Taking" style={{ mb: 2 }} />
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="History Taking" style={{ mb: 1 }} />
         <TableContainer 
           component={Card}
           sx={{
@@ -219,7 +218,7 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
         >
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold", minWidth: 150 }}>Chief Complaint</TableCell>
                 <TableCell sx={{ fontWeight: "bold", minWidth: 150 }}>History of Present Illness</TableCell>
                 <TableCell sx={{ fontWeight: "bold", minWidth: 150 }}>Family History</TableCell>
@@ -231,7 +230,7 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
                 <TableCell sx={{ wordBreak: 'break-word' }}>{consultation.history_present_illness || ""}</TableCell>
                 <TableCell sx={{ wordBreak: 'break-word' }}>{consultation.family_history || ""}</TableCell>
               </TableRow>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold" }}>General Health</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>Family Ocular History</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>Family General History</TableCell>
@@ -253,8 +252,8 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
 
     const va = consultation.visual_acuity;
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="Visual Acuity (VA)" style={{ mb: 2 }} />
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="Visual Acuity (VA)" style={{ mb: 1 }} />
         <TableContainer 
           component={Card}
           sx={{
@@ -266,12 +265,12 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
         >
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell></TableCell>
                 <TableCell sx={{ fontWeight: "bold" }} colSpan={2}>Unaided</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }} colSpan={2}>Aided</TableCell>
               </TableRow>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell></TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>RE</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>LE</TableCell>
@@ -313,8 +312,8 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
 
     const ee = consultation.external_examination;
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="External Examination" style={{ mb: 2 }} />
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="External Examination" style={{ mb: 1 }} />
         <TableContainer 
           component={Card}
           sx={{
@@ -326,7 +325,7 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
         >
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold", minWidth: 120 }}></TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>RE</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>LE</TableCell>
@@ -385,8 +384,8 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
 
     const ft = consultation.functional_tests;
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="Functional Tests" style={{ mb: 2 }} />
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="Functional Tests" style={{ mb: 1 }} />
         <TableContainer 
           component={Card}
           sx={{
@@ -398,7 +397,7 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
         >
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold", minWidth: 150 }}></TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>RE</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>LE</TableCell>
@@ -437,8 +436,8 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
 
     const ref = consultation.refraction;
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="Refraction Details (Subjective)" style={{ mb: 2 }} />
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="Refraction Details (Subjective)" style={{ mb: 1 }} />
         <TableContainer 
           component={Card}
           sx={{
@@ -450,11 +449,11 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
         >
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold" }} colSpan={4}>RE</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }} colSpan={4}>LE</TableCell>
               </TableRow>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold" }}>SPH</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>CYL</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>AXIS</TableCell>
@@ -476,7 +475,7 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
                 <TableCell>{ref.sub_le_axis}</TableCell>
                 <TableCell>{ref.sub_le_va}</TableCell>
               </TableRow>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold" }}>ADD</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>VA</TableCell>
                 <TableCell></TableCell>
@@ -508,8 +507,8 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
 
     const fund = consultation.fundoscopy;
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="Fundoscopy" style={{ mb: 2 }} />
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="Fundoscopy" style={{ mb: 1 }} />
         <TableContainer 
           component={Card}
           sx={{
@@ -521,7 +520,7 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
         >
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+              <TableRow className="pdf-grey">
                 <TableCell sx={{ fontWeight: "bold" }}>RE</TableCell>
                 <TableCell sx={{ fontWeight: "bold" }}>LE</TableCell>
               </TableRow>
@@ -542,18 +541,18 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
     if (!consultation) return null;
 
     return (
-      <Box sx={{ mb: 3 }}>
+      <Box sx={{ mb: 2 }}>
         <Subheader
           title={
             consultation.patient_direction === "Direct to Doctor"
               ? "Diagnosis & Management"
               : "Management"
           }
-          style={{ mb: 2 }}
+          style={{ mb: 1 }}
         />
-        <Grid container spacing={2}>
+        <Grid container columnSpacing={1} rowSpacing={1}>
           {consultation.patient_direction === "Direct to Doctor" && (
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <DiagnosisCard
                 title="Diagnosis"
                 diagnosisType="Final"
@@ -561,28 +560,28 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
               />
             </Grid>
           )}
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <ConsultationItemsCard
               title="Medicine"
               consultationType="Pharmacy"
               items={consultation.items}
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <ConsultationItemsCard
               title="Procedure"
               consultationType="Procedure"
               items={consultation.items}
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <ConsultationItemsCard
               title="Glass"
               consultationType="Glass"
               items={consultation.items}
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <ConsultationItemsCard
               title="Others"
               consultationType="Others"
@@ -597,44 +596,21 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
   const renderRemarksAndRecommendation = () => {
     if (!consultation) return null;
 
+    const block = (title, text) => (
+      <Grid size={{ xs: 12, md: 6 }}>
+        <Typography sx={{ fontWeight: 700, fontSize: 14, color: PDF_BLUE, mb: 0.5 }}>{title}</Typography>
+        <Typography sx={{ fontSize: 13, minHeight: 40, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+          {text || ""}
+        </Typography>
+      </Grid>
+    );
+
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="Remark & Doctor Recommendation" style={{ mb: 2 }} />
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <Card>
-              <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-                <Typography 
-                  variant="h6" 
-                  color="primary" 
-                  gutterBottom
-                  sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}
-                >
-                  Remark
-                </Typography>
-                <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                  {consultation.remarks || ""}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <Card>
-              <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-                <Typography 
-                  variant="h6" 
-                  color="primary" 
-                  gutterBottom
-                  sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}
-                >
-                  Doctor Recommendation
-                </Typography>
-                <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                  {consultation.doctor_comments_remarks || ""}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="Remark & Doctor Recommendation" style={{ mb: 1 }} />
+        <Grid container columnSpacing={2} rowSpacing={1}>
+          {block("Remark", consultation.remarks)}
+          {block("Doctor Recommendation", consultation.doctor_comments_remarks)}
         </Grid>
       </Box>
     );
@@ -643,28 +619,26 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
   const renderFollowUp = () => {
     if (!consultation || consultation.status !== "Consulted" || !consultation.patient_to_return) return null;
 
+    const item = (label, value) => (
+      <Grid size={{ xs: 12, sm: 6 }} sx={{ display: "flex", fontSize: 13 }}>
+        <Box sx={{ fontWeight: 700, flex: 1 }}>{label}</Box>
+        <Box sx={{ width: "60%" }}>{value || ""}</Box>
+      </Grid>
+    );
+
     return (
-      <Box sx={{ mb: 3 }}>
-        <Subheader title="Follow-up Information" style={{ mb: 2 }} />
-        <Card>
-          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <Grid container spacing={2}>
-              <Grid item xs={12} sm={6} md={6}>
-                <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                  <strong>Patient to Return:</strong> {consultation.patient_to_return}
-                </Typography>
-              </Grid>
-              <Grid item xs={12} sm={6} md={6}>
-                <Typography variant="body2">
-                  <strong>Return Date:</strong> {consultation.to_return_date}
-                </Typography>
-              </Grid>
-            </Grid>
-          </CardContent>
-        </Card>
+      <Box sx={{ mb: 2 }}>
+        <Subheader title="Follow-up Information" style={{ mb: 1 }} />
+        <Grid container columnSpacing={2}>
+          {item("Patient to Return", consultation.patient_to_return)}
+          {item("Return Date", consultation.to_return_date ? formatDate(consultation.to_return_date) : "")}
+        </Grid>
       </Box>
     );
   };
+
+  const patient =
+    patientProp || consultation?.payment_cache_item?.payment_cache?.check_in?.patient || {};
 
   if (!consultation) {
     return (
@@ -694,89 +668,56 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
       }}
     >
       {/* Patient Information */}
-      <Card sx={{ mb: 3 }}>
+      <Card sx={{ mb: 3, boxShadow: "none !important", "&:hover": { boxShadow: "none !important" } }}>
         <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-          <Typography 
-            variant="h5" 
-            gutterBottom
-            sx={{ 
-              fontSize: { xs: '1.25rem', sm: '1.5rem' },
-              wordBreak: 'break-word'
-            }}
-          >
-            Patient File - {patient.full_name}
-          </Typography>
-          <Grid container spacing={2}>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                <strong>Patient Name:</strong> {patient.full_name}
+          <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2.5 }}>
+            <Avatar sx={{ width: 44, height: 44, bgcolor: "primary.main", fontWeight: 700 }}>
+              {(patient.full_name || "?").trim()[0]?.toUpperCase()}
+            </Avatar>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" fontWeight={700} noWrap>
+                {patient.full_name}
               </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2">
-                <strong>Patient Number:</strong> {patient.id}
+              <Typography variant="body2" color="text.secondary">
+                Patient #{patient.id}
+                {consultation.payment_cache_item?.served_at || consultation.created_at
+                  ? ` · ${formatDateTime(consultation.payment_cache_item?.served_at || consultation.created_at)}`
+                  : ""}
               </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2">
-                <strong>Age:</strong> {getAge(patient.date_of_birth)}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2">
-                <strong>Gender:</strong> {patient.gender}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                <strong>Phone:</strong> {patient.phone}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                <strong>Address:</strong> {patient.address}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                <strong>Payment Mode:</strong> {consultation.payment_cache_item?.payment_mode?.name || consultation.payment_cache_item?.payment_cache?.check_in?.payment_mode?.name || "Not Assigned"}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                <strong>Consultation Item:</strong> {consultation.payment_cache_item?.item?.name || "Not Assigned"}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
-                <strong>Consultant:</strong> {consultation.payment_cache_item?.consultant?.full_name || "Not Assigned"}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2">
-                <strong>Date:</strong> {consultation.payment_cache_item?.served_at || consultation.created_at}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2">
-                <strong>Require Spectacle:</strong> {consultation.require_glass}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2">
-                <strong>To Return:</strong> {consultation.patient_to_return}
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <Typography variant="body2">
-                <strong>Return Date:</strong> {consultation.to_return_date}
-              </Typography>
-            </Grid>
+            </Box>
+          </Stack>
+          <Grid container spacing={2.5}>
+            {[
+              ["Age", getAge(patient.date_of_birth), <AgeIcon />],
+              ["Gender", patient.gender, <GenderIcon />],
+              ["Phone", patient.phone, <PhoneIcon />],
+              ["Address", patient.address, <PlaceIcon />],
+              [
+                "Payment Mode",
+                consultation.payment_cache_item?.payment_mode?.name ||
+                  consultation.payment_cache_item?.payment_cache?.check_in?.payment_mode?.name,
+                <PaymentIcon />,
+              ],
+              ["Consultation Item", consultation.payment_cache_item?.item?.name, <ItemIcon />],
+              ["Consultant", consultation.payment_cache_item?.consultant?.full_name, <DoctorIcon />],
+              ["Require Spectacle", consultation.require_glass, <GlassIcon />],
+              ["To Return", consultation.patient_to_return, <ReturnIcon />],
+              [
+                "Return Date",
+                consultation.to_return_date ? formatDate(consultation.to_return_date) : null,
+                <EventIcon />,
+              ],
+            ].map(([label, value, icon]) => (
+              <Grid key={label} size={{ xs: 12, sm: 6, md: 3 }}>
+                <DetailItem label={label} value={value} icon={icon} />
+              </Grid>
+            ))}
           </Grid>
         </CardContent>
       </Card>
 
-      {/* Consultation Details */}
+      {/* Consultation Details, laid out as the printed clinical note */}
+      <Box sx={pdfLook}>
       {renderHistoryTaking()}
       {renderVisualAcuity()}
       {renderExternalExamination()}
@@ -786,6 +727,7 @@ const PatientFileView = ({ consultationId, patient, ...rest }) => {
       {renderDiagnosisAndManagement()}
       {renderRemarksAndRecommendation()}
       {renderFollowUp()}
+      </Box>
     </Box>
   );
 };

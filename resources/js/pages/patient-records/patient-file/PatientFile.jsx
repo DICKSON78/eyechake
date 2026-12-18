@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import React, { useEffect, useRef, useState } from "react";
 
 import { Card, CardContent, Chip, Divider, Stack, IconButton, Tooltip } from "@mui/material";
@@ -5,7 +6,6 @@ import VisibilityIcon from "@mui/icons-material/VisibilityRounded";
 import Table from "../../../components/Table";
 import Modal from "../../../components/Modal";
 import PatientFilePDF from "./PatientFilePDF";
-import PatientFileView from "./PatientFileView";
 
 import { useFetch, useToast } from "../../../hooks";
 import { formatError } from "../../../helpers";
@@ -13,6 +13,7 @@ import { formatError } from "../../../helpers";
 const PatientFile = ({ patient }) => {
   const addToast = useToast();
   const modalRef = useRef();
+  const navigate = useNavigate();
 
   const [params, setParams] = useState({
     page: 1,
@@ -171,16 +172,7 @@ const PatientFile = ({ patient }) => {
                       <IconButton
                         size="small"
                         color="primary"
-                        onClick={() => {
-                          modalRef.current?.open(
-                            `Patient File - ${patient.full_name}`,
-                            <PatientFileView
-                              patient={patient}
-                              consultationId={item.id}
-                            />,
-                            "lg"
-                          );
-                        }}
+                        onClick={() => navigate(`/patient-records/clinical-notes/${item.id}`)}
                       >
                         <VisibilityIcon />
                       </IconButton>

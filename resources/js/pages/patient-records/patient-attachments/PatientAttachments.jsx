@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import React, { useEffect, useRef, useState, useMemo } from "react";
 
 import {
@@ -20,7 +21,6 @@ import CreatePatientAttachment from "./CreatePatientAttachment";
 import EditPatientAttachment from "./EditPatientAppointment";
 import PrescriptionPDF from "../../../pages/consultation-room/prescriptions/PrescriptionPDF";
 import PatientFilePDF from "../patient-file/PatientFilePDF";
-import PatientFileView from "../patient-file/PatientFileView";
 import ReferralPDF from "../../../pages/consultation-room/referrals/ReferralPDF";
 
 import { useFetch, useToast } from "../../../hooks";
@@ -30,6 +30,7 @@ const PatientAttachments = ({ patient, readOnly }) => {
   const addToast = useToast();
 
   const modalRef = useRef();
+  const navigate = useNavigate();
 
   const [params, setParams] = useState({
     page: 1,
@@ -272,15 +273,10 @@ const PatientAttachments = ({ patient, readOnly }) => {
     let component;
     let title;
 
+    // Clinical notes have their own page.
     if (item.type === 'clinical_notes') {
-      component = (
-        <PatientFileView
-          consultationId={item.consultation.id}
-          patient={item.patient}
-          modal={modalRef.current}
-        />
-      );
-      title = "View Clinical Notes";
+      navigate(`/patient-records/clinical-notes/${item.consultation.id}`);
+      return;
     } else if (item.type === 'prescription') {
       // For prescriptions, show prescription details in a simple format
       component = (

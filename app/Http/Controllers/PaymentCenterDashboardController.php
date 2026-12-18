@@ -175,7 +175,7 @@ class PaymentCenterDashboardController extends Controller
                                    ->orWhereRaw("LOWER(name) = 'cash on hand'");
                         });
                     })
-                    ->orWhereHas('items.payment_mode', function ($query) {
+                    ->orWhereHas('bill.items.payment_mode', function ($query) {
                         $query->whereRaw('LOWER(payment_type) = ?', ['cash']);
                     })
                     // Fallback: check if channel_id corresponds to cash channels
@@ -519,10 +519,10 @@ class PaymentCenterDashboardController extends Controller
         // Use try-catch to handle any query errors gracefully
         try {
             $topPayingPatientsQuery = PatientItemPayment::query()
-                ->whereNotNull('created_at')
-                ->where('created_at', '>=', $start_date . ' 00:00:00')
-                ->where('created_at', '<=', $end_date . ' 23:59:59')
-                ->where('amount', '>', 0);
+                ->whereNotNull('patient_item_payments.created_at')
+                ->where('patient_item_payments.created_at', '>=', $start_date . ' 00:00:00')
+                ->where('patient_item_payments.created_at', '<=', $end_date . ' 23:59:59')
+                ->where('patient_item_payments.amount', '>', 0);
                 
             // Apply clinic filter through creator relationship BEFORE joins
             if ($clinic_id) {
@@ -547,19 +547,30 @@ class PaymentCenterDashboardController extends Controller
                 
             // Also get bill payments
             $topBillPaymentsQuery = PatientItemBillPayment::query()
-                ->whereNotNull('created_at')
-                ->where('created_at', '>=', $start_date . ' 00:00:00')
-                ->where('created_at', '<=', $end_date . ' 23:59:59')
-                ->where('amount', '>', 0);
+                ->whereNotNull('patient_item_bill_payments.created_at')
+                ->where('patient_item_bill_payments.created_at', '>=', $start_date . ' 00:00:00')
+                ->where('patient_item_bill_payments.created_at', '<=', $end_date . ' 23:59:59')
+                ->where('patient_item_bill_payments.amount', '>', 0);
                 
             if ($clinic_id) {
                 $topBillPaymentsQuery->where('patient_item_bill_payments.clinic_id', $clinic_id);
             }
             
             $topBillPayments = $topBillPaymentsQuery
-                ->join('patient_item_bills', 'patient_item_bill_payments.bill_id', '=', 'patient_item_bills.id')
-                ->join('patient_check_ins', 'patient_item_bills.check_in_id', '=', 'patient_check_ins.id')
-                ->join('patients', 'patient_check_ins.patient_id', '=', 'patients.id')
+                // A bill has no check-in of its own: find its patient through the bill's items.
+                ->joinSub(
+                    DB::table('patient_payment_cache_items as bill_items')
+                        ->join('patient_payment_cache as bill_cache', 'bill_items.payment_cache_id', '=', 'bill_cache.id')
+                        ->join('patient_check_ins as bill_check_ins', 'bill_cache.check_in_id', '=', 'bill_check_ins.id')
+                        ->whereNotNull('bill_items.bill_id')
+                        ->groupBy('bill_items.bill_id')
+                        ->select('bill_items.bill_id', DB::raw('MIN(bill_check_ins.patient_id) as patient_id')),
+                    'bill_patients',
+                    'bill_patients.bill_id',
+                    '=',
+                    'patient_item_bill_payments.bill_id'
+                )
+                ->join('patients', 'bill_patients.patient_id', '=', 'patients.id')
                 ->whereNotNull('patients.id')
                 ->select(
                     'patients.id',

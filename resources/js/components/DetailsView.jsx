@@ -10,21 +10,40 @@ const initials = (text = "") => {
 const isEmpty = (value) => value === null || value === undefined || value === "" || value === "N/A";
 
 /** One field: a small grey icon, the label, and the value under it. */
-export const DetailItem = ({ label, value, icon }) => (
+// inverse: white text for a dark background (e.g. the navy patient banner).
+export const DetailItem = ({ label, value, icon, inverse = false }) => (
   <Stack direction="row" spacing={1.5} alignItems="flex-start">
     {icon ? (
-      <Box sx={{ color: "text.secondary", display: "flex", pt: 0.25, "& svg": { fontSize: 18 } }}>{icon}</Box>
+      <Box
+        sx={{
+          color: inverse ? "rgba(255,255,255,0.75)" : "text.secondary",
+          display: "flex",
+          pt: 0.25,
+          "& svg": { fontSize: 18 },
+        }}
+      >
+        {icon}
+      </Box>
     ) : null}
     <Box minWidth={0}>
-      <Typography variant="caption" color="text.secondary" display="block">
+      <Typography
+        variant="caption"
+        display="block"
+        sx={{ color: inverse ? "rgba(255,255,255,0.72)" : "text.secondary" }}
+      >
         {label}
       </Typography>
       <Typography
         variant="body2"
         fontWeight={500}
         component="div"
-        color={isEmpty(value) ? "text.disabled" : "text.primary"}
-        sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+        sx={{
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
+          color: inverse
+            ? isEmpty(value) ? "rgba(255,255,255,0.5)" : "#fff"
+            : isEmpty(value) ? "text.disabled" : "text.primary",
+        }}
       >
         {isEmpty(value) ? "-" : value}
       </Typography>

@@ -87,7 +87,10 @@ const CRMPerformanceReportCard = ({
   const [editedRemarks, setEditedRemarks] = useState('');
   const [editedRecommendations, setEditedRecommendations] = useState('');
   const { patch, loading: patchLoading } = usePatch('/api/performance-reports/crm/targets');
-  const { showSuccess, showError } = useToast();
+  // useToast returns addToast itself.
+  const addToast = useToast();
+  const showSuccess = (message) => addToast({ message, severity: "success" });
+  const showError = (message) => addToast({ message, severity: "error" });
 
   // Enhanced filtering states
   const [filterType, setFilterType] = useState('week');
