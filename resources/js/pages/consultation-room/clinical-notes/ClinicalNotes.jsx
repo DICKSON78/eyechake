@@ -558,12 +558,8 @@ const ClinicalNotes = ({ patient, consultation }) => {
 
   return (
     <React.Fragment>
-      <Card sx={{ 
-        width: '100%', 
-        maxWidth: '100%',
-        mx: { xs: -2, sm: -2, md: -3 }, // Override Page component margins
-        px: { xs: 2, sm: 2, md: 3 }     // Add padding back to the card
-      }}>
+      {/* Same width and edges as the Patient Details banner above it. */}
+      <Card sx={{ width: '100%', maxWidth: '100%' }}>
         <PageHeader
           title="Clinical Notes"
           trailing={
