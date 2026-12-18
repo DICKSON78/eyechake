@@ -100,8 +100,12 @@
     <link rel="icon" type="image/png" href="{{ asset('logo.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('logo.png') }}">
 
-    <!-- Fonts -->
-    <link href="{{ asset('css/fonts.css') }}" rel="stylesheet">
+    <!-- Fonts (Poppins): fetch the weights every page uses before the app starts -->
+    <link rel="preload" href="/fonts/Custom-Regular.woff2?v=2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/Custom-Medium.woff2?v=2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/Custom-SemiBold.woff2?v=2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/Custom-Bold.woff2?v=2" as="font" type="font/woff2" crossorigin>
+    <link href="{{ asset('css/fonts.css') }}?v=2" rel="stylesheet">
 
     <!-- Preconnect for Performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
