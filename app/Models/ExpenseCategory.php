@@ -11,7 +11,9 @@ class ExpenseCategory extends Model
 {
     use BelongsToClinic, HasFactory;
 
-    protected $fillable = ['clinic_id', 'name', 'description', 'status'];
+    protected $fillable = ['clinic_id', 'name', 'description', 'is_stock_purchase', 'status'];
+
+    protected $casts = ['is_stock_purchase' => 'boolean'];
 
     protected function serializeDate(DateTimeInterface $date)
     {

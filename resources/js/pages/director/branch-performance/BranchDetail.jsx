@@ -37,6 +37,7 @@ import {
   Inventory2Rounded as ItemsIcon,
   MedicalServicesRounded as ConsultationIcon,
   MoneyOffRounded as ExpensesIcon,
+  ShoppingCartRounded as StockIcon,
   PendingActionsRounded as PendingIcon,
   PersonRounded as PerPatientIcon,
   RepeatRounded as ReturningIcon,
@@ -125,6 +126,7 @@ const BranchDetail = ({ clinic, branch, rankedCount, scoreParts, color, periodTe
   const cards = [
     ["Revenue", money(f.revenue), ch.revenue, <RevenueIcon />, cyan[500]],
     ["Expenses", money(f.expenses), ch.expenses, <ExpensesIcon />, red[500]],
+    ["Stock Purchases", money(f.stock_purchases), ch.stock_purchases, <StockIcon />, purple[400]],
     ["Net Profit", money(f.net), ch.net, <NetProfitIcon />, f.net >= 0 ? teal[500] : orange[500]],
     ["Patients Seen", numberFormat(f.patients_seen), ch.patients_seen, <PatientsIcon />, blue[500]],
     ["New Patients", numberFormat(f.new_patients), ch.new_patients, <NewPatientsIcon />, indigo[400]],

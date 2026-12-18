@@ -4,8 +4,11 @@ import {
   Button,
   CardActions,
   CardContent,
+  Checkbox,
+  FormControlLabel,
   Grid,
   LinearProgress,
+  Typography,
 } from "@mui/material";
 import Form from "../../../components/Form";
 import TextField from "../../../components/TextField";
@@ -23,6 +26,7 @@ const CreateExpenseCategory = ({ modal, fetchExpenseCategories }) => {
   const [formData, setFormData] = useState({
     name: undefined,
     description: undefined,
+    is_stock_purchase: false,
   });
 
   const { data, loading, error, handlePost } = usePost(
@@ -89,6 +93,22 @@ const CreateExpenseCategory = ({ modal, fetchExpenseCategories }) => {
                   setFormData({ ...formData, description: value })
                 }
               />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={!!formData.is_stock_purchase}
+                    onChange={(event) =>
+                      setFormData({ ...formData, is_stock_purchase: event.target.checked })
+                    }
+                  />
+                }
+                label="Stock purchase (goods bought to sell, e.g. medicines, lenses, frames)"
+              />
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
+                Shown as Stock Purchases on the Director dashboards, not counted in expenses or net profit.
+              </Typography>
             </Grid>
           </Grid>
         </Form>

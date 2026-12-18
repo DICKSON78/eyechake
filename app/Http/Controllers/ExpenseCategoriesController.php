@@ -74,9 +74,11 @@ class ExpenseCategoriesController extends Controller
 
         $request->validate([
             'name' => 'required|unique:expense_categories,name',
+            'is_stock_purchase' => 'sometimes|boolean',
         ]);
 
         $input = $request->only('name', 'description');
+        $input['is_stock_purchase'] = $request->boolean('is_stock_purchase');
         $input['clinic_id'] = $clinic_id;
         $data = ExpenseCategory::create($input);
         return $this->sendResponse($data, Response::HTTP_OK, 'Created successfully.');
@@ -106,6 +108,7 @@ class ExpenseCategoriesController extends Controller
         $request->validate([
             'name' => 'sometimes|required|unique:expense_categories,name,' . $id,
             'status' => 'sometimes|required|in:Active,Inactive',
+            'is_stock_purchase' => 'sometimes|boolean',
         ]);
 
         $data = ExpenseCategory::findOrFail($id);

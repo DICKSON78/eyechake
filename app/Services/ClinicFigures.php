@@ -79,15 +79,25 @@ class ClinicFigures
         return $out;
     }
 
-    /** Expenses paid in one clinic, by category: [category => value], largest first. */
-    public function expensesByCategory(int $clinicId): array
+    /**
+     * Expense payments in the period; $stock picks stock bought for resale (categories marked
+     * is_stock_purchase) or, when false, the running costs.
+     */
+    private function expensePayments(bool $stock)
     {
-        $out = DB::table('expense_payments as p')
+        return DB::table('expense_payments as p')
             ->join('expenses as e', 'e.id', '=', 'p.expense_id')
             ->leftJoin('expense_categories as c', 'c.id', '=', 'e.category_id')
-            ->where('p.clinic_id', $clinicId)
             ->whereBetween('p.created_at', $this->period)
             ->where('p.amount', '>', 0)
+            ->whereRaw('COALESCE(c.is_stock_purchase, 0) = ?', [$stock ? 1 : 0]);
+    }
+
+    /** Running costs paid in one clinic, by category: [category => value], largest first. */
+    public function expensesByCategory(int $clinicId): array
+    {
+        $out = $this->expensePayments(false)
+            ->where('p.clinic_id', $clinicId)
             ->groupBy('c.name')
             ->selectRaw("COALESCE(c.name, 'Uncategorised') as name, SUM(p.amount) as value")
             ->pluck('value', 'name')->map(fn ($v) => (float) $v)->all();
@@ -96,12 +106,16 @@ class ClinicFigures
         return $out;
     }
 
+    /** Running costs: every expense paid except stock bought for resale. */
     public function expenses(): array
     {
-        return $this->perClinic(
-            DB::table('expense_payments')->whereBetween('created_at', $this->period)->where('amount', '>', 0),
-            'SUM(amount)'
-        );
+        return $this->perClinic($this->expensePayments(false), 'SUM(p.amount)', 'p.clinic_id');
+    }
+
+    /** Stock bought for resale (medicines, lenses, frames...), kept out of net profit. */
+    public function stockPurchases(): array
+    {
+        return $this->perClinic($this->expensePayments(true), 'SUM(p.amount)', 'p.clinic_id');
     }
 
     public function patientsSeen(): array

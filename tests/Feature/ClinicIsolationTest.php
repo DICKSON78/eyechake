@@ -146,6 +146,33 @@ class ClinicIsolationTest extends TestCase
         $this->as($this->staffA)->getJson('/api/director/branch-performance')->assertForbidden();
     }
 
+    public function test_stock_purchases_are_kept_out_of_expenses_and_net_profit()
+    {
+        $this->checkIn($this->staffA, $this->registerPatient($this->staffA), $this->a, null, 2)->assertOk();
+
+        $spend = function (string $category, bool $stock, float $amount) {
+            $categoryId = $this->row('expense_categories', ['clinic_id' => $this->a, 'name' => $category, 'is_stock_purchase' => $stock]);
+            $expense = $this->row('expenses', [
+                'clinic_id' => $this->a, 'category_id' => $categoryId, 'total_amount' => $amount,
+                'running_cost' => 1, 'improvement_cost' => 0, 'expense_date' => now()->toDateString(),
+            ]);
+            $this->row('expense_payments', ['clinic_id' => $this->a, 'expense_id' => $expense, 'amount' => $amount]);
+        };
+        $spend('Test Electricity', false, 3000);
+        $spend('Test Medicines', true, 50000);
+
+        $figures = collect($this->as($this->director)->getJson('/api/director/branch-performance')->assertOk()->json('data.clinics'))
+            ->keyBy('id')[$this->a]['figures'];
+
+        $this->assertEquals(3000, $figures['expenses']);
+        $this->assertEquals(50000, $figures['stock_purchases']);
+        $this->assertEquals(10000 - 3000, $figures['net']);
+
+        $overview = $this->as($this->director)->getJson('/api/director/clinics-overview')->assertOk()->json('data.totals');
+        $this->assertEquals(3000, $overview['expenses']);
+        $this->assertEquals(50000, $overview['stock_purchases']);
+    }
+
     public function test_director_sees_and_registers_employees_of_every_branch()
     {
         $c = $this->as($this->director)->postJson('/api/clinics', ['name' => 'Clinic C'])->assertOk()->json('data.id');

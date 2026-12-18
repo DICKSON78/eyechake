@@ -18,9 +18,10 @@ import {
   AttachMoneyRounded as RevenueIcon,
   GroupRounded as PatientsIcon,
   MoneyOffRounded as ExpensesIcon,
+  ShoppingCartRounded as StockIcon,
   PendingActionsRounded as PendingIcon,
 } from "@mui/icons-material";
-import { blue, cyan, orange, red, teal } from "@mui/material/colors";
+import { blue, cyan, orange, purple, red, teal } from "@mui/material/colors";
 import InfoCard from "../../dashboard/InfoCard";
 
 import Page, { Header as PageHeader } from "../../../components/Page";
@@ -42,6 +43,7 @@ const signedNumber = (value) =>
 const figures = [
   { field: "revenue", headerName: "Revenue" },
   { field: "expenses", headerName: "Expenses" },
+  { field: "stock_purchases", headerName: "Stock Purchases" },
   { field: "net", headerName: "Net" },
   { field: "pending_bills", headerName: "Pending Bills" },
   { field: "patients_seen", headerName: "Patients Seen" },
@@ -176,12 +178,13 @@ const ClinicsOverview = () => {
             {[
               ["Total Revenue", data.totals.revenue, <RevenueIcon />, cyan[500]],
               ["Total Expenses", data.totals.expenses, <ExpensesIcon />, red[500]],
+              ["Stock Purchases", data.totals.stock_purchases, <StockIcon />, purple[400]],
               ["Net Profit", data.totals.net, <NetProfitIcon />, data.totals.net >= 0 ? teal[500] : orange[500]],
               ["Pending Bills", data.totals.pending_bills, <PendingIcon />, orange[500]],
               ["Patients Seen", data.totals.patients_seen, <PatientsIcon />, blue[500]],
             ].map(([title, value, icon, color]) => (
               <Grid
-                size={{ xs: 12, sm: 6, md: 2.4 }}
+                size={{ xs: 12, sm: 6, md: 4, lg: 2 }}
                 key={title}
               >
                 <InfoCard

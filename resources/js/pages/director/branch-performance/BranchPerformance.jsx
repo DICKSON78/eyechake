@@ -25,6 +25,7 @@ import {
   GroupRounded as PatientsIcon,
   LeaderboardRounded as RankingIcon,
   MoneyOffRounded as ExpensesIcon,
+  ShoppingCartRounded as StockIcon,
   PendingActionsRounded as PendingIcon,
   ShowChartRounded as TrendIcon,
   StorefrontRounded as BranchIcon,
@@ -33,7 +34,7 @@ import {
   PersonRounded as PerPatientIcon,
   Inventory2Rounded as ItemsIcon,
 } from "@mui/icons-material";
-import { blue, cyan, orange, red, teal, amber } from "@mui/material/colors";
+import { blue, cyan, orange, purple, red, teal, amber } from "@mui/material/colors";
 
 import Page, { Header as PageHeader } from "../../../components/Page";
 import Table from "../../../components/Table";
@@ -173,6 +174,8 @@ const BranchPerformance = () => {
   const totals = [
     ["Total Revenue", money(total("revenue")), <RevenueIcon />, cyan[500]],
     ["Total Expenses", money(total("expenses")), <ExpensesIcon />, red[500]],
+    // Stock bought for resale: money spent, but not a running cost, so not in net profit.
+    ["Stock Purchases", money(total("stock_purchases")), <StockIcon />, purple[400]],
     [
       "Net Profit",
       money(total("net")),
@@ -359,6 +362,7 @@ const BranchPerformance = () => {
     ...[
       ["revenue", "Revenue", money],
       ["expenses", "Expenses", money, true],
+      ["stock_purchases", "Stock Purchases", money, true],
       ["net", "Net Profit", money],
       ["patients_seen", "Patients Seen", numberFormat],
     ].map(([field, headerName, format, inverse]) => ({
@@ -570,7 +574,7 @@ const BranchPerformance = () => {
         >
           {totals.map(([title, count, icon, color]) => (
             <Grid
-              size={{ xs: 12, sm: 6, md: 2.4 }}
+              size={{ xs: 12, sm: 6, md: 4, lg: 2 }}
               key={title}
             >
               <InfoCard

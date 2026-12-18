@@ -115,6 +115,7 @@ class BranchPerformanceController extends Controller
     {
         $revenue = $f->revenue();
         $expenses = $f->expenses();
+        $stock = $f->stockPurchases();
         $seen = $f->patientsSeen();
         $visits = $f->visits();
         $new = $f->newPatients();
@@ -122,10 +123,11 @@ class BranchPerformanceController extends Controller
         $consultations = $f->consultations();
         $glassBuyers = $f->glassBuyers();
 
-        return function (int $id) use ($revenue, $expenses, $seen, $visits, $new, $returning, $consultations, $glassBuyers) {
+        return function (int $id) use ($revenue, $expenses, $stock, $seen, $visits, $new, $returning, $consultations, $glassBuyers) {
             $row = [
                 'revenue' => $revenue[$id] ?? 0,
                 'expenses' => $expenses[$id] ?? 0,
+                'stock_purchases' => $stock[$id] ?? 0,
                 'patients_seen' => $seen[$id] ?? 0,
                 'visits' => $visits[$id] ?? 0,
                 'new_patients' => $new[$id] ?? 0,

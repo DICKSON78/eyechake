@@ -140,6 +140,11 @@ const ExpenseCategories = () => {
                 headerName: "Description",
               },
               {
+                field: "is_stock_purchase",
+                headerName: "Stock Purchase",
+                renderCell: (item) => (item.is_stock_purchase ? "Yes" : "No"),
+              },
+              {
                 field: "status",
                 headerName: "Status",
                 renderCell: (item) => (

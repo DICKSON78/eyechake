@@ -34,6 +34,7 @@ class ClinicsOverviewController extends Controller
             'patients_seen' => $f->patientsSeen(),
             'new_patients' => $f->newPatients(),
             'expenses' => $f->expenses(),
+            'stock_purchases' => $f->stockPurchases(),
             'pending_bills' => $f->pendingBills(),
             'employees' => $f->employees(),
             'low_stock_items' => $f->lowStockItems(),

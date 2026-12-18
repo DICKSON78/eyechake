@@ -8,6 +8,7 @@ import {
   FormControlLabel,
   Grid,
   LinearProgress,
+  Typography,
 } from "@mui/material";
 import Form from "../../../components/Form";
 import TextField from "../../../components/TextField";
@@ -26,6 +27,7 @@ const EditExpenseCategory = ({ item, modal, fetchExpenseCategories }) => {
     name: item.name,
     description: item.description,
     status: item.status,
+    is_stock_purchase: !!item.is_stock_purchase,
   });
 
   const { data, loading, error, handlePatch } = usePatch(
@@ -115,6 +117,22 @@ const EditExpenseCategory = ({ item, modal, fetchExpenseCategories }) => {
                 }
                 label="Active"
               />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={!!formData.is_stock_purchase}
+                    onChange={(event) =>
+                      setFormData({ ...formData, is_stock_purchase: event.target.checked })
+                    }
+                  />
+                }
+                label="Stock purchase (goods bought to sell, e.g. medicines, lenses, frames)"
+              />
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
+                Shown as Stock Purchases on the Director dashboards, not counted in expenses or net profit.
+              </Typography>
             </Grid>
           </Grid>
         </Form>
