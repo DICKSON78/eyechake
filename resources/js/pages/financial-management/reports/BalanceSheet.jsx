@@ -8,6 +8,7 @@ import {
 import { blue, green, orange, red } from "@mui/material/colors";
 import Page from "../../../components/Page";
 import InfoCard from "../../dashboard/InfoCard";
+import DashboardSection from "../../../components/DashboardSection";
 import Report from "../../../components/reports/Report";
 import DatePicker from "../../../components/DatePicker";
 import Select from "../../../components/Select";
@@ -124,7 +125,8 @@ const BalanceSheet = () => {
       </Card>
 
       {/* Summary Cards */}
-      <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
+      <DashboardSection title="Summary" icon={<BalanceIcon />}>
+      <Grid container spacing={{ xs: 2, md: 3 }}>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <InfoCard
             title="Total Debit (Income)"
@@ -150,6 +152,7 @@ const BalanceSheet = () => {
           />
         </Grid>
       </Grid>
+      </DashboardSection>
 
       <Report
         title={`Balance Sheet Report - ${getReportPeriodTitle()}`}
