@@ -183,7 +183,7 @@
             justify-content: center;
             min-height: 100vh;
             background: linear-gradient(135deg, #E8F4F8 0%, #F0E8FF 100%);
-            font-family: 'Montserrat', sans-serif;
+            font-family: "Custom", "Poppins", sans-serif;
             animation: fadeIn 0.5s ease-in;
         }
         .loading-logo {
@@ -243,7 +243,7 @@
             color: white;
             text-align: center;
             padding: 20px;
-            font-family: 'Montserrat', sans-serif;
+            font-family: "Custom", "Poppins", sans-serif;
         }
         .noscript-message h1 {
             font-size: 2rem;
