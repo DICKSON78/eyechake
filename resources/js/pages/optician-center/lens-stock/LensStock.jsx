@@ -64,7 +64,8 @@ const StockBalance = ({ item }) => {
   );
 };
 
-const LensStock = () => {
+// Also the Stock Management "Lens List": same table, its own title, stock items only.
+const LensStock = ({ section = "Optician Center", title = "Lens Stock", stockItemsOnly = false }) => {
   const addToast = useToast();
 
   const [params, setParams] = useState(EMPTY_FILTERS);
@@ -81,14 +82,14 @@ const LensStock = () => {
 
   const { data, loading, error, handleFetch } = useFetch(
     "api/lens-stock",
-    params,
+    stockItemsOnly ? { ...params, stock_items_only: "Yes" } : params,
     true,
     { data: [], total: 0, page: 1 },
     (response) => safeExtractPaginatedData(response, "data.data")
   );
 
   useEffect(() => {
-    document.title = `Lens Stock - ${window.APP_NAME}`;
+    document.title = `${title} - ${window.APP_NAME}`;
   }, []);
 
   useEffect(() => {
@@ -130,13 +131,13 @@ const LensStock = () => {
     <Page
       breadcrumbs={[
         { title: "Home" },
-        { title: "Optician Center" },
-        { title: "Lens Stock" },
+        { title: section },
+        { title },
       ]}
     >
       <Card>
         <PageHeader
-          title="Lens Stock"
+          title={title}
           subtitle={`${numberFormat(data.total || 0)} lenses${hasFilters ? " match the filters" : ""}`}
           trailing={
             <Tooltip title="Refresh list">

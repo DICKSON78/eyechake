@@ -29,6 +29,7 @@ class LensStockController extends Controller
             'cyl' => 'sometimes|string', // Cylinder value for SV lenses
             'q' => 'sometimes|string', // General search query
             'stock' => 'sometimes|nullable|in:in_stock,low,out',
+            'stock_items_only' => 'sometimes|in:Yes,No',
         ]);
 
         $user = $request->user();
@@ -46,6 +47,10 @@ class LensStockController extends Controller
 
         if ($clinic_id) {
             $data->where('clinic_id', $clinic_id);
+        }
+
+        if ($request->stock_items_only === 'Yes') {
+            $data->where('is_stock_item', 'Yes');
         }
 
         // Filter by lens type (SV/Single Vision or Multifocal)
