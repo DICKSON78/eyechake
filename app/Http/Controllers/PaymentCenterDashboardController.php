@@ -236,7 +236,13 @@ class PaymentCenterDashboardController extends Controller
             }
             // Count and Sum of pending bills created in date range
             $data['summary']['pending_bills_count'] = $pendingBillsQuery->count();
-            $data['summary']['pending_bills'] = (float) $pendingBillsQuery->sum('amount');
+            // What is still owed, as the bill page shows it: amount less discount and payments.
+            $data['summary']['pending_bills'] = (float) (clone $pendingBillsQuery)
+                ->leftJoinSub(
+                    DB::table('patient_item_bill_payments')->groupBy('bill_id')->selectRaw('bill_id, SUM(amount) as paid'),
+                    'pp', 'pp.bill_id', '=', 'patient_item_bills.id'
+                )
+                ->sum(DB::raw('GREATEST(patient_item_bills.amount - COALESCE(patient_item_bills.discount, 0) - COALESCE(pp.paid, 0), 0)'));
         } catch (\Exception $e) {
             \Log::error('Error counting pending bills', ['error' => $e->getMessage()]);
             $data['summary']['pending_bills_count'] = 0;

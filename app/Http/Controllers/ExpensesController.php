@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Traits\ApiResponse;
 use App\Models\Expense;
 use App\Models\ExpensePayment;
+use App\Support\Privileges;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -98,11 +100,17 @@ class ExpensesController extends Controller
             'improvement_cost' => 'sometimes|boolean',
         ]);
 
-        $input = $request->all();
+        if ((float) $request->paid_amount > (float) $request->total_amount) {
+            return $this->sendError('The amount paid cannot be more than the expense amount.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $input = $request->only('category_id', 'total_amount', 'description', 'expense_date', 'running_cost', 'improvement_cost');
         $input['created_by'] = $request->user()->id;
+
+        $data = DB::transaction(function () use ($input, $request) {
         $data = Expense::create($input);
 
-        if ($data) {
+        if ($data && (float) $request->paid_amount > 0) {
             ExpensePayment::create([
                 'expense_id' => $data->id,
                 'amount' => $request->paid_amount,
@@ -110,6 +118,9 @@ class ExpensesController extends Controller
                 'created_by' => $input['created_by'],
             ]);
         }
+
+        return $data;
+        });
 
         return $this->sendResponse($data, Response::HTTP_OK, 'Created successfully.');
     }
@@ -144,7 +155,13 @@ class ExpensesController extends Controller
         ]);
 
         $data = Expense::findOrFail($id);
-        $data->update($request->all());
+
+        $paid = (float) ExpensePayment::where('expense_id', $data->id)->sum('amount');
+        if ($request->has('total_amount') && (float) $request->total_amount < $paid - 0.0001) {
+            return $this->sendError('The expense amount cannot be less than what is already paid (' . number_format($paid) . ').', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $data->update($request->only('category_id', 'total_amount', 'description', 'expense_date', 'running_cost', 'improvement_cost'));
         return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
     }
 
@@ -154,10 +171,26 @@ class ExpensesController extends Controller
      * @param  int $id
      * @return \Illuminate\Http\Response
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        $request->validate(['reason' => 'nullable|string|max:1000']);
+
         $data = Expense::findOrFail($id);
-        $data->delete();
+        $user = $request->user();
+
+        $ownToday = (int) $data->created_by === (int) $user->id && optional($data->created_at)->isToday();
+        if (!$ownToday && !Privileges::has($user, 'financial_management')) {
+            return $this->sendError('You can delete only an expense you recorded today. Ask a user with the Financial Management privilege.', Response::HTTP_FORBIDDEN);
+        }
+        if (trim((string) $request->reason) === '') {
+            return $this->sendError('Write the reason for deleting this expense.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        // Its payments go with it (each one logged), so no payment is left without an expense.
+        DB::transaction(function () use ($data) {
+            ExpensePayment::where('expense_id', $data->id)->get()->each->delete();
+            $data->delete();
+        });
         return $this->sendResponse($data, Response::HTTP_OK, 'Deleted successfully.');
     }
 }

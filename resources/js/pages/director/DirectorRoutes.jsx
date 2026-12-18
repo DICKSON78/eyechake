@@ -4,6 +4,7 @@ import Dashboard from "./dashboard/Dashboard";
 import EmployeePerformance from "./employee-performance/EmployeePerformance";
 import ClinicsOverview from "./clinics/ClinicsOverview";
 import BranchPerformance from "./branch-performance/BranchPerformance";
+import FinancialAudit from "./financial-audit/FinancialAudit";
 import { canManageClinics } from "../../helpers/activeClinic";
 import ReportsRoutes from "./reports/ReportsRoutes";
 
@@ -29,6 +30,16 @@ const DirectorRoutes = () => {
         element={
           canManageClinics(window.user) ? (
             <BranchPerformance />
+          ) : (
+            <Navigate to="/director/employee-performance" />
+          )
+        }
+      />
+      <Route
+        path="review-list"
+        element={
+          canManageClinics(window.user) ? (
+            <FinancialAudit />
           ) : (
             <Navigate to="/director/employee-performance" />
           )

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,9 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class PatientItemBill extends Model
 {
-    use BelongsToClinic, HasFactory;
+    use Auditable, BelongsToClinic, HasFactory;
 
     protected $appends = ['amount_paid'];
+
+    /** Fields whose changes go to the financial audit log. */
+    public $auditFields = ['amount', 'discount'];
 
     protected $fillable = ['amount', 'discount', 'created_by', 'status', 'cleared_at', 'cleared_by'];
 

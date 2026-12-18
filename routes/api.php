@@ -274,6 +274,8 @@ Route::group(['middleware' => ['auth:api', 'clinics.manage']], function ($router
     $router->apiResource('/clinics', ClinicsController::class)->except(['destroy']);
     $router->get('/director/clinics-overview', ClinicsOverviewController::class);
     $router->get('/director/branch-performance', \App\Http\Controllers\BranchPerformanceController::class);
+    $router->get('/director/financial-audit', [\App\Http\Controllers\FinancialAuditController::class, 'index']);
+    $router->post('/director/financial-audit/review', [\App\Http\Controllers\FinancialAuditController::class, 'review']);
 });
 
 // Settings routes - require settings privilege (Admin and Director only)
@@ -346,8 +348,11 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     });
     */
     $router->apiResource('/appointments', AppointmentsController::class)->except(['store']);
-    $router->apiResource('/payment-modes', PaymentModesController::class);
-    $router->apiResource('/payment-channels', PaymentChannelsController::class);
+    // Reading is open to signed-in staff; changing what money is recorded against needs Settings.
+    $router->apiResource('/payment-modes', PaymentModesController::class)->only(['index', 'show']);
+    $router->apiResource('/payment-modes', PaymentModesController::class)->only(['store', 'update', 'destroy'])->middleware('privilege:settings');
+    $router->apiResource('/payment-channels', PaymentChannelsController::class)->only(['index', 'show']);
+    $router->apiResource('/payment-channels', PaymentChannelsController::class)->only(['store', 'update', 'destroy'])->middleware('privilege:settings');
     // Standard lists that every clinic uses. A change reaches all clinics, so it is the Director's to make.
     $standardLists = [
         'units-of-measure' => UnitsOfMeasureController::class,
@@ -363,8 +368,11 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
         $router->apiResource($uri, $controller)->only($uri === 'units-of-measure' ? ['show'] : ['index', 'show']);
         $router->apiResource($uri, $controller)->only(['store', 'update', 'destroy'])->middleware('clinics.manage');
     }
-    $router->apiResource('/items', ItemsController::class);
-    $router->apiResource('/item-prices', ItemPricesController::class);
+    $router->apiResource('/items', ItemsController::class)->only(['index', 'show']);
+    $router->apiResource('/items', ItemsController::class)->only(['store', 'update', 'destroy'])
+        ->middleware('privilege:settings|inventory_management|medicine_center');
+    $router->apiResource('/item-prices', ItemPricesController::class)->only(['index', 'show']);
+    $router->apiResource('/item-prices', ItemPricesController::class)->only(['store', 'update', 'destroy'])->middleware('privilege:settings');
     $router->apiResource('/occupations', OccupationsController::class);
     
     // Office Calendar
@@ -437,18 +445,24 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     $router->apiResource('/patient-payment-cache', PatientPaymentCacheController::class);
     $router->apiResource('/patient-payment-cache-items', PatientPaymentCacheItemsController::class);
     $router->controller(PatientPaymentCacheItemsController::class)->prefix('patient-payment-cache-items')->group(function ($router) {
-        $router->post('/make-cash-payment', 'makeCashPayment');
-        $router->post('/approve-credit-payment', 'approveCreditPayment');
-        $router->post('/create-bill', 'createBill');
+        // Taking money (or granting credit) is the cashier's job.
+        $router->post('/make-cash-payment', 'makeCashPayment')->middleware('privilege:payment_center');
+        $router->post('/approve-credit-payment', 'approveCreditPayment')->middleware('privilege:payment_center');
+        $router->post('/create-bill', 'createBill')->middleware('privilege:payment_center');
         $router->post('/create-invoice', 'createInvoice');
         $router->post('/dispense', 'dispense');
         $router->post('/complete', 'complete');
     });
-    $router->apiResource('/patient-item-payments', PatientItemPaymentsController::class);
+    // Payments are made through make-cash-payment; writing them directly is for the Director only.
+    $router->apiResource('/patient-item-payments', PatientItemPaymentsController::class)->only(['index', 'show']);
+    $router->apiResource('/patient-item-payments', PatientItemPaymentsController::class)->only(['store', 'update', 'destroy'])->middleware('privilege:director');
 
-    $router->apiResource('/patient-item-bills', PatientItemBillsController::class);
-    $router->patch('/patient-item-bills/{id}/clear', [PatientItemBillsController::class, 'clear']);
-    $router->apiResource('/patient-item-bill-payments', PatientItemBillPaymentsController::class);
+    $router->apiResource('/patient-item-bills', PatientItemBillsController::class)->only(['index', 'show', 'store', 'destroy']);
+    $router->apiResource('/patient-item-bills', PatientItemBillsController::class)->only(['update'])->middleware('privilege:payment_center');
+    $router->patch('/patient-item-bills/{id}/clear', [PatientItemBillsController::class, 'clear'])->middleware('privilege:payment_center');
+    $router->apiResource('/patient-item-bill-payments', PatientItemBillPaymentsController::class)->only(['index', 'show']);
+    $router->apiResource('/patient-item-bill-payments', PatientItemBillPaymentsController::class)->only(['store', 'destroy'])->middleware('privilege:payment_center');
+    $router->apiResource('/patient-item-bill-payments', PatientItemBillPaymentsController::class)->only(['update'])->middleware('privilege:director');
 
     $router->apiResource('/consultations', ConsultationsController::class);
     $router->controller(ConsultationsController::class)->prefix('consultations')->group(function ($router) {
@@ -462,8 +476,11 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     $router->apiResource('/cataract-surgery-records', CataractSurgeryRecordsController::class);
 
     $router->apiResource('/consultation-diagnoses', ConsultationDiagnosesController::class);
-    $router->apiResource('/stocktakes', StocktakesController::class);
-    $router->post('/stocktakes/{id}/apply', [StocktakesController::class, 'apply']);
+    $router->apiResource('/stocktakes', StocktakesController::class)->only(['index', 'show']);
+    $router->apiResource('/stocktakes', StocktakesController::class)->only(['store', 'update', 'destroy'])
+        ->middleware('privilege:inventory_management|sales_management');
+    $router->post('/stocktakes/{id}/apply', [StocktakesController::class, 'apply'])
+        ->middleware('privilege:inventory_management|sales_management');
     
     // Stock Alerts
     $router->prefix('stock-alerts')->group(function ($router) {
@@ -486,13 +503,20 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
     });
 
     // Medicines routes
-    $router->apiResource('/medicines', MedicinesController::class);
-    $router->post('/medicines/bulk-create', [MedicinesController::class, 'bulkCreate']);
     $router->get('/medicines/selection', [MedicinesController::class, 'getForSelection']);
+    $router->apiResource('/medicines', MedicinesController::class)->only(['index', 'show']);
+    $router->apiResource('/medicines', MedicinesController::class)->only(['store', 'update', 'destroy'])
+        ->middleware('privilege:medicine_center|inventory_management|settings');
+    $router->post('/medicines/bulk-create', [MedicinesController::class, 'bulkCreate'])
+        ->middleware('privilege:medicine_center|inventory_management|settings');
 
-    $router->apiResource('/expense-categories', ExpenseCategoriesController::class);
-    $router->apiResource('/expenses', ExpensesController::class);
-    $router->apiResource('/expense-payments', ExpensePaymentsController::class);
+    $moneyOut = 'privilege:payment_center|financial_management';
+    $router->apiResource('/expense-categories', ExpenseCategoriesController::class)->only(['index', 'show']);
+    $router->apiResource('/expense-categories', ExpenseCategoriesController::class)->only(['store', 'update', 'destroy'])->middleware($moneyOut);
+    $router->apiResource('/expenses', ExpensesController::class)->only(['index', 'show']);
+    $router->apiResource('/expenses', ExpensesController::class)->only(['store', 'update', 'destroy'])->middleware($moneyOut);
+    $router->apiResource('/expense-payments', ExpensePaymentsController::class)->only(['index', 'show']);
+    $router->apiResource('/expense-payments', ExpensePaymentsController::class)->only(['store', 'update', 'destroy'])->middleware($moneyOut);
     $router->apiResource('/preferences', PreferencesController::class);
 
     $router->get('/messages', [MessagesController::class, '__invoke']);

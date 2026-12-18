@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Traits\ApiResponse;
+use App\Models\PatientItemBill;
 use App\Models\PatientItemBillPayment;
+use App\Support\Privileges;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -113,12 +116,29 @@ class PatientItemBillPaymentsController extends Controller
         $request->validate([
             'bill_id' => 'required|exists:patient_item_bills,id',
             'channel_id' => 'nullable|exists:payment_channels,id',
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|numeric|gt:0',
         ]);
 
-        $input = $request->all();
-        $input['created_by'] = $request->user()->id;
-        $payment = PatientItemBillPayment::create($input);
+        // Lock the bill so two cashiers cannot both take the last balance.
+        DB::beginTransaction();
+        $bill = PatientItemBill::lockForUpdate()->find($request->bill_id);
+        if (!$bill || $bill->status !== 'Pending') {
+            DB::rollBack();
+            return $this->sendError('This bill is already ' . strtolower(optional($bill)->status ?? 'closed') . '; no more payments can be added.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        $owed = round(max(0, (float) $bill->amount - (float) $bill->discount - (float) $bill->amount_paid), 2);
+        if ((float) $request->amount > $owed + 0.0001) {
+            DB::rollBack();
+            return $this->sendError('The amount is more than what is still owed on this bill (' . number_format($owed) . ').', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $payment = PatientItemBillPayment::create([
+            'bill_id' => $bill->id,
+            'channel_id' => $request->channel_id,
+            'amount' => $request->amount,
+            'created_by' => $request->user()->id,
+        ]);
+        DB::commit();
 
         // After creating the payment, attempt to auto-clear the bill if fully paid
         try {
@@ -185,7 +205,7 @@ class PatientItemBillPaymentsController extends Controller
         ]);
 
         $data = PatientItemBillPayment::findOrFail($id);
-        $data->update($request->all());
+        $data->update($request->only('channel_id', 'amount'));
         return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
     }
 
@@ -195,10 +215,36 @@ class PatientItemBillPaymentsController extends Controller
      * @param  int $id
      * @return \Illuminate\Http\Response
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        $request->validate(['reason' => 'nullable|string|max:1000']);
+
         $data = PatientItemBillPayment::findOrFail($id);
-        $data->delete();
+        $user = $request->user();
+
+        // A cashier may delete only a payment they recorded today (a mistake caught at once);
+        // anything older or recorded by someone else needs Financial Management.
+        $ownToday = (int) $data->created_by === (int) $user->id && optional($data->created_at)->isToday();
+        if (!$ownToday && !Privileges::has($user, 'financial_management')) {
+            return $this->sendError('You can delete only a payment you recorded today. Ask a user with the Financial Management privilege.', Response::HTTP_FORBIDDEN);
+        }
+        if (trim((string) $request->reason) === '') {
+            return $this->sendError('Write the reason for deleting this payment.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        DB::transaction(function () use ($data) {
+            $data->delete();
+
+            // A bill that is no longer fully paid goes back to Pending.
+            $bill = PatientItemBill::find($data->bill_id);
+            if ($bill && $bill->status === 'Cleared') {
+                $owed = (float) $bill->amount - (float) $bill->discount - (float) $bill->amount_paid;
+                if ($owed > 0.0001) {
+                    $bill->update(['status' => 'Pending', 'cleared_at' => null, 'cleared_by' => null]);
+                }
+            }
+        });
+
         return $this->sendResponse($data, Response::HTTP_OK, 'Deleted successfully.');
     }
 }

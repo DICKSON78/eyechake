@@ -7,6 +7,9 @@ use App\Http\Traits\ApiResponse;
 use App\Models\Consultation;
 use App\Models\PatientItemBill;
 use Carbon\Carbon;
+use App\Support\AuditTrail;
+use App\Support\DiscountPolicy;
+use App\Support\Privileges;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -142,20 +145,75 @@ class PatientItemBillsController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $request->validate([
+            'discount' => 'required|numeric|min:0',
+            'discount_reason' => 'nullable|string|max:1000',
+        ]);
+
         $data = PatientItemBill::findOrFail($id);
-        $data->update($request->only('discount'));
+        if ($data->status !== 'Pending') {
+            return $this->sendError('This bill is already ' . strtolower($data->status) . ' and cannot be changed.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $discount = (float) $request->discount;
+        $previous = (float) $data->discount;
+        // The discount cannot cover money that has already been paid.
+        $payable = max(0, (float) $data->amount - (float) $data->amount_paid);
+        if ($discount > $payable + 0.0001) {
+            return $this->sendError('The discount cannot be more than what is still owed (' . number_format($payable) . ').', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if ($problem = DiscountPolicy::check($request->user(), (float) $data->amount, $discount, $request->discount_reason)) {
+            return $this->sendError($problem, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $data->update(['discount' => $discount]);
+        DiscountPolicy::logIfLarge($data, (float) $data->amount, $discount, $request->discount_reason, $previous);
+
         return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
     }
 
+    /**
+     * Clears a bill. A fully paid bill is cleared by any cashier. A bill with money still owed
+     * is a write-off: it needs the clear_pending_bill privilege and a written reason, and it is
+     * logged for the Director's review.
+     */
     public function clear(Request $request, $id)
     {
+        $request->validate(['reason' => 'nullable|string|max:1000']);
+
         $data = PatientItemBill::findOrFail($id);
+        if ($data->status !== 'Pending') {
+            return $this->sendError('This bill is already ' . strtolower($data->status) . '.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $paid = (float) $data->amount_paid;
+        $owed = round(max(0, (float) $data->amount - (float) $data->discount - $paid), 2);
+
+        if ($owed > 0) {
+            if (!Privileges::has($request->user(), 'clear_pending_bill')) {
+                return $this->sendError('This bill still has ' . number_format($owed) . ' to pay. Only a user with the "Clear Pending Bill" privilege can clear it unpaid.', Response::HTTP_FORBIDDEN);
+            }
+            if (trim((string) $request->reason) === '') {
+                return $this->sendError('This bill still has ' . number_format($owed) . ' to pay. Write the reason for clearing it unpaid.', Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+        }
+
         $clearedBy = $request->user()->id;
         $data->update([
             'status' => 'Cleared',
             'cleared_at' => Carbon::now(),
             'cleared_by' => $clearedBy,
         ]);
+
+        if ($owed > 0) {
+            AuditTrail::record($data, 'write_off', ['status' => 'Pending'], [
+                'status' => 'Cleared',
+                'amount' => (float) $data->amount,
+                'discount' => (float) $data->discount,
+                'paid' => $paid,
+                'written_off' => $owed,
+            ], $request->reason, $owed);
+        }
 
         // Determine next department based on patient's treatment needs when bill is cleared
         if ($data->first_item) {

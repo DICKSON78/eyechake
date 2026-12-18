@@ -212,12 +212,19 @@ class ClinicFigures
         return $out;
     }
 
-    /** Bills still not paid that were raised in the period. */
+    /** What is still owed on bills raised in the period: amount less discount and what was paid. */
     public function pendingBills(): array
     {
+        $paid = DB::table('patient_item_bill_payments')->groupBy('bill_id')
+            ->selectRaw('bill_id, SUM(amount) as paid');
+
         return $this->perClinic(
-            DB::table('patient_item_bills')->whereBetween('created_at', $this->period)->where('status', 'Pending'),
-            'SUM(amount)'
+            DB::table('patient_item_bills as b')
+                ->leftJoinSub($paid, 'pp', 'pp.bill_id', '=', 'b.id')
+                ->whereBetween('b.created_at', $this->period)
+                ->where('b.status', 'Pending'),
+            'SUM(GREATEST(b.amount - COALESCE(b.discount, 0) - COALESCE(pp.paid, 0), 0))',
+            'b.clinic_id'
         );
     }
 

@@ -47,6 +47,10 @@ const Preferences = () => {
         key: "PATIENT_TO_RETURN_REMINDER_MESSAGE",
         value: "",
       },
+      {
+        key: "MAX_DISCOUNT_PERCENT",
+        value: "10",
+      },
     ],
   });
 
@@ -69,6 +73,10 @@ const Preferences = () => {
         2,
         data.find((e) => e.key === "PATIENT_TO_RETURN_REMINDER_MESSAGE")
           ?.value || ""
+      );
+      setPreference(
+        3,
+        data.find((e) => e.key === "MAX_DISCOUNT_PERCENT")?.value ?? "10"
       );
       return data;
     }
@@ -186,6 +194,32 @@ const Preferences = () => {
                           required
                           defaultValue={formData.preferences[2].value}
                           onChange={(value) => setPreference(2, value)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>4</TableCell>
+                      <TableCell>
+                        Largest discount without a reason (%)
+                        <br />
+                        <small style={{ opacity: 0.7 }}>
+                          A bigger discount is still allowed, but the cashier
+                          must write why and it appears on the Director's
+                          review list.
+                        </small>
+                      </TableCell>
+                      <TableCell>
+                        <TextField
+                          fullWidth
+                          type="number"
+                          required
+                          rules={[
+                            (value) =>
+                              (value !== "" && Number(value) >= 0 && Number(value) <= 100) ||
+                              "Enter a number from 0 to 100.",
+                          ]}
+                          defaultValue={formData.preferences[3].value}
+                          onChange={(value) => setPreference(3, value)}
                         />
                       </TableCell>
                     </TableRow>

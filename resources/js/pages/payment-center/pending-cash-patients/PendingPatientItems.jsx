@@ -47,6 +47,7 @@ const PendingPatientItems = () => {
   const [loadingPatient, setLoadingPatient] = useState(true);
   const [patient, setPatient] = useState();
   const [discount, setDiscount] = useState();
+  const [discountReason, setDiscountReason] = useState("");
   const [paymentChannel, setPaymentChannel] = useState();
   const [loadingReceipt, setLoadingReceipt] = useState(false);
 
@@ -104,6 +105,7 @@ const PendingPatientItems = () => {
       // Reset form state
       setSelectedItems([]);
       setDiscount(null);
+      setDiscountReason("");
       setPaymentChannel(null);
       
       // Reset form fields
@@ -190,6 +192,7 @@ const PendingPatientItems = () => {
                 payment_cache_id: paymentCacheId,
                 items: selectedItems.map((e) => e.id),
                 discount: discount || 0,
+                discount_reason: discount ? discountReason : undefined,
               });
             } else {
               // Make payment
@@ -197,6 +200,7 @@ const PendingPatientItems = () => {
                 payment_cache_id: paymentCacheId,
                 items: selectedItems.map((e) => e.id),
                 discount: discount || 0,
+                discount_reason: discount ? discountReason : undefined,
                 payment_channel_id: paymentChannel ? paymentChannel.id : null,
               });
             }
@@ -405,6 +409,20 @@ const PendingPatientItems = () => {
                   onChange={(value) => setPaymentChannel(value)}
                 />
               </Grid>
+              {discount ? (
+                <Grid
+                  item
+                  xs={12}
+                >
+                  <TextField
+                    label="Reason for discount"
+                    fullWidth
+                    value={discountReason}
+                    helperText="Required for a large discount. It is shown to the Director."
+                    onChange={(value) => setDiscountReason(value)}
+                  />
+                </Grid>
+              ) : null}
             </Grid>
           </CardContent>
           <Divider />

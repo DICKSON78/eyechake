@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
+
 use App\Support\ClinicContext;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,7 +12,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class ItemPrice extends Model
 {
-    use HasFactory;
+    use Auditable, HasFactory;
+
+    /** Fields whose changes go to the financial audit log. */
+    public $auditFields = ['item_id', 'payment_mode_id', 'unit_price'];
 
     protected $fillable = ['item_id', 'payment_mode_id', 'unit_price'];
 

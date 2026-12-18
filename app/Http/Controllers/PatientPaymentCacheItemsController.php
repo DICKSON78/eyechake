@@ -11,7 +11,10 @@ use App\Models\PatientPaymentCacheItem;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use App\Support\AuditTrail;
+use App\Support\DiscountPolicy;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class PatientPaymentCacheItemsController extends Controller
 {
@@ -229,15 +232,32 @@ class PatientPaymentCacheItemsController extends Controller
             'items' => 'required|array',
             'items.*' => 'required|integer',
             'discount' => 'nullable|numeric|min:0',
+            'discount_reason' => 'nullable|string|max:1000',
         ]);
 
         $user = $request->user();
         $amount = 0;
 
+        DB::beginTransaction();
+
+        // Lock the items so a double click or a second cashier cannot charge them twice.
+        $payable = $this->payableItems($request);
+        if (is_string($payable)) {
+            DB::rollBack();
+            return $this->sendError($payable, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        $gross = $payable->sum(fn ($item) => $item->unit_price * $item->quantity);
+        $discount = (float) ($request->discount ?? 0);
+        if ($problem = DiscountPolicy::check($user, $gross, $discount, $request->discount_reason)) {
+            DB::rollBack();
+            return $this->sendError($problem, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
         $payment = PatientItemPayment::create([
             'channel_id' => $request->payment_channel_id,
             'amount' => 0,
-            'discount' => $request->discount ?? 0,
+            'discount' => $discount,
             'created_by' => $user->id,
         ]);
 
@@ -342,6 +362,8 @@ class PatientPaymentCacheItemsController extends Controller
 
             $payment->amount = $amount;
             $payment->save();
+            DiscountPolicy::logIfLarge($payment, $amount, $discount, $request->discount_reason);
+            DB::commit();
 
             $payment->items = PatientPaymentCacheItem::with(['item.unit_of_measure'])
                 ->where('item_payment_id', $payment->id)
@@ -417,11 +439,18 @@ class PatientPaymentCacheItemsController extends Controller
             return $this->sendResponse($payment, Response::HTTP_OK, 'Payment made successfully.');
         }
 
+        DB::rollBack();
         return $this->sendResponse(
             null,
             Response::HTTP_INTERNAL_SERVER_ERROR,
             'An error occurred. Payment could not be made.'
         );
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function approveCreditPayment(Request $request)
@@ -456,6 +485,14 @@ class PatientPaymentCacheItemsController extends Controller
             }
         }
 
+        DB::beginTransaction();
+        $payable = $this->payableItems($request);
+        if (is_string($payable)) {
+            DB::rollBack();
+            return $this->sendError($payable, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
         foreach ($items as &$request_item) {
             $item = PatientPaymentCacheItem::with(['item.consultation_type', 'item.item_type', 'payment_cache.check_in.patient'])
                 ->find($request_item);
@@ -571,6 +608,18 @@ class PatientPaymentCacheItemsController extends Controller
                 'items_count' => count($items),
                 'user_id' => $user->id
             ]);
+
+            // Goods leave without cash: the Director sees every credit on the review list.
+            AuditTrail::record($payment, 'credit_approved', null, [
+                'amount' => $amount,
+                'items' => $this->itemNames($payable),
+                'payment_cache_id' => (int) $request->payment_cache_id,
+            ], null, $amount);
+        }
+        DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
         }
 
         // If patient has glass items and consultation was created/updated, move patient to optician
@@ -624,12 +673,13 @@ class PatientPaymentCacheItemsController extends Controller
             'items' => 'required|array',
             'items.*' => 'required|integer',
             'discount' => 'nullable|numeric|min:0',
+            'discount_reason' => 'nullable|string|max:1000',
         ]);
 
         $user = $request->user();
         $amount = 0;
         $items = $request->json('items');
-        
+
         // Find suitable payment channel
         $base = \App\Models\PaymentChannel::where('status', 'Active');
         $scoped = (clone $base);
@@ -651,7 +701,8 @@ class PatientPaymentCacheItemsController extends Controller
         $itemsToProcess = [];
         foreach ($items as $item_id) {
             $item = PatientPaymentCacheItem::find($item_id);
-            if ($item && is_null($item->item_payment_id)) {
+            if ($item && is_null($item->item_payment_id) && $item->status === 'Pending' && !$item->bill_id
+                && (int) $item->payment_cache_id === (int) $request->payment_cache_id) {
                 $itemTotal = ($item->unit_price ?? 0) * ($item->quantity ?? 0);
                 $amount += $itemTotal;
                 $itemsToProcess[] = $item;
@@ -662,14 +713,20 @@ class PatientPaymentCacheItemsController extends Controller
             return $this->sendError('No eligible items found for invoicing.', Response::HTTP_BAD_REQUEST);
         }
 
+        $discount = (float) ($request->discount ?? 0);
+        if ($problem = DiscountPolicy::check($user, $amount, $discount, $request->discount_reason)) {
+            return $this->sendError($problem, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         $payment = PatientItemPayment::create([
             'channel_id' => $selectedChannel->id,
             'amount' => $amount,
-            'discount' => $request->discount ?? 0,
+            'discount' => $discount,
             'created_by' => $user->id,
         ]);
 
         if ($payment) {
+            DiscountPolicy::logIfLarge($payment, $amount, $discount, $request->discount_reason);
             foreach ($itemsToProcess as $item) {
                 $item->item_payment_id = $payment->id;
                 // We keep the status as is (Pending) as it's not paid yet, but it is invoiced.
@@ -690,14 +747,29 @@ class PatientPaymentCacheItemsController extends Controller
             'items' => 'required|array',
             'items.*' => 'required|integer',
             'discount' => 'nullable|numeric|min:0',
+            'discount_reason' => 'nullable|string|max:1000',
         ]);
 
         $user = $request->user();
         $amount = 0;
 
+        DB::beginTransaction();
+        $payable = $this->payableItems($request);
+        if (is_string($payable)) {
+            DB::rollBack();
+            return $this->sendError($payable, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        $gross = $payable->sum(fn ($item) => $item->unit_price * $item->quantity);
+        $discount = (float) ($request->discount ?? 0);
+        if ($problem = DiscountPolicy::check($user, $gross, $discount, $request->discount_reason)) {
+            DB::rollBack();
+            return $this->sendError($problem, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
         $bill = PatientItemBill::create([
             'amount' => 0,
-            'discount' => $request->discount ?? 0,
+            'discount' => $discount,
             'created_by' => $user->id,
         ]);
 
@@ -743,6 +815,8 @@ class PatientPaymentCacheItemsController extends Controller
 
             $bill->amount = $amount;
             $bill->save();
+            DiscountPolicy::logIfLarge($bill, $amount, $discount, $request->discount_reason);
+            DB::commit();
 
             // Clear notification cache and trigger refresh for real-time updates (especially for spectacle patients)
             try {
@@ -763,11 +837,18 @@ class PatientPaymentCacheItemsController extends Controller
             return $this->sendResponse($bill, Response::HTTP_OK, 'Bill created successfully.');
         }
 
+        DB::rollBack();
         return $this->sendResponse(
             null,
             Response::HTTP_INTERNAL_SERVER_ERROR,
             'An error occurred. Bill could not be created.'
         );
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            throw $e;
+        }
     }
 
     private function updateStatus(Request $request, $status, $message, $callback)
@@ -781,27 +862,54 @@ class PatientPaymentCacheItemsController extends Controller
         $payment_cache = PatientPaymentCache::find($request->payment_cache_id);
         $data = [];
         $user = $request->user();
-        $items = $request->json('items');
+        $ids = collect($request->input('items', []))->map(fn ($id) => (int) $id)->unique()->values();
 
-        foreach ($items as &$request_item) {
-            $item = PatientPaymentCacheItem::find($request_item);
+        DB::beginTransaction();
+        try {
+            $items = PatientPaymentCacheItem::with(['item', 'medicine'])->whereIn('id', $ids)->lockForUpdate()->get();
 
-            if ($item) {
+            $foreign = $items->filter(fn ($item) => (int) $item->payment_cache_id !== (int) $request->payment_cache_id);
+            if ($foreign->isNotEmpty()) {
+                DB::rollBack();
+                return $this->sendError('Some of the selected items do not belong to this patient visit. Refresh the page and try again.', Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+
+            // Nothing leaves the clinic before it is paid for or put on a bill (free items excepted).
+            $unpaid = $items->filter(fn ($item) => !in_array($item->status, ['Paid', 'Billed', 'Served'], true) && !$item->bill_id
+                && ($item->unit_price * $item->quantity) > 0);
+            if ($unpaid->isNotEmpty()) {
+                DB::rollBack();
+                return $this->sendError('Not paid yet: ' . $this->itemNames($unpaid)
+                    . '. Send the patient to the cashier first, then try again.', Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+
+            foreach ($items as $item) {
+                // Already served: never take it out of stock twice.
+                if ($item->status === 'Served') {
+                    $data[] = $item;
+                    continue;
+                }
+
                 $item->status = $status;
 
                 if ($status == 'Served') {
                     $item->served_by = $user->id;
                     $item->served_at = Carbon::now();
 
-                    if ($item->item->is_stock_item == 'Yes') {
-                        $item->item->balance -= $item->quantity;
-                        $item->item->save();
+                    if ($item->item && $item->item->is_stock_item == 'Yes') {
+                        // A routine stock move: not a manual stock edit, so it is not logged.
+                        AuditTrail::quietly(fn () => \App\Models\Item::whereKey($item->item_id)->decrement('balance', $item->quantity));
                     }
                 }
 
                 $item->save();
                 $data[] = $item;
             }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
         }
 
         if ($callback) {
@@ -904,6 +1012,36 @@ class PatientPaymentCacheItemsController extends Controller
     }
 
     /**
+     * The requested items of this visit, locked, provided every one is still waiting for payment.
+     * Returns an error message instead when an item belongs to another visit or was already
+     * paid, billed or served, so nothing is charged twice.
+     */
+    private function payableItems(Request $request)
+    {
+        $ids = collect($request->input('items', []))->map(fn ($id) => (int) $id)->unique()->values();
+        $items = PatientPaymentCacheItem::with(['item', 'medicine'])->whereIn('id', $ids)->lockForUpdate()->get();
+
+        $foreign = $items->filter(fn ($item) => (int) $item->payment_cache_id !== (int) $request->payment_cache_id);
+        if ($items->count() !== $ids->count() || $foreign->isNotEmpty()) {
+            return 'Some of the selected items do not belong to this patient visit. Refresh the page and try again.';
+        }
+
+        $done = $items->filter(fn ($item) => $item->status !== 'Pending' || $item->bill_id);
+        if ($done->isNotEmpty()) {
+            return 'Already paid, billed or served: ' . $this->itemNames($done)
+                . '. Refresh the page; these items cannot be charged again.';
+        }
+
+        return $items;
+    }
+
+    private function itemNames($items): string
+    {
+        return $items->map(fn ($item) => optional($item->item)->name ?? optional($item->medicine)->name ?? ('item #' . $item->id))
+            ->unique()->take(5)->implode(', ');
+    }
+
+    /**
      * Display the specified resource.
      *
      * @param  int $id
@@ -945,6 +1083,13 @@ class PatientPaymentCacheItemsController extends Controller
     public function destroy($id)
     {
         $data = PatientPaymentCacheItem::findOrFail($id);
+
+        // Removing a paid, billed or served item would hide money or stock that has moved.
+        if ($data->status !== 'Pending' || $data->bill_id) {
+            return $this->sendError('This item is already ' . strtolower($data->bill_id ? 'billed' : $data->status)
+                . ' and cannot be removed.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         $data->delete();
         return $this->sendResponse($data, Response::HTTP_OK, 'Deleted successfully.');
     }

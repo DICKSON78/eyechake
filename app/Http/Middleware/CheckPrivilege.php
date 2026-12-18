@@ -3,55 +3,21 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\UserPrivilege;
+use App\Support\Privileges;
 
 class CheckPrivilege
 {
+    /** $privilege may list alternatives: "payment_center|financial_management". */
     public function handle(Request $request, Closure $next, string $privilege)
     {
         if (!Auth::check()) {
             return response()->json(['message' => 'Unauthenticated'], 401);
         }
 
-        $user = Auth::user();
-
-        // Admin and Director have full access
-        if ($user->role === 'Admin' || $user->role === 'Director' || $user->is_admin) {
+        if (Privileges::has(Auth::user(), $privilege)) {
             return $next($request);
         }
 
-        $granted = in_array($privilege, $this->getRoleFallbackPrivileges($user->role), true)
-            || in_array($privilege, UserPrivilege::getPrivilegesAsArray($user->id), true);
-
-        if ($granted) {
-            return $next($request);
-        }
-
-        return response()->json(['message' => 'Unauthorized - Required privilege: ' . $privilege], 403);
-    }
-
-    private function getRoleFallbackPrivileges($role)
-    {
-        $roleMap = [
-            'Admin'            => ['*'],
-            'Director'         => ['*'],
-            'Receptionist'     => ['dashboard', 'reception', 'receptionist_monthly_report'],
-            'Cashier'          => ['dashboard', 'payment_center', 'cashier_monthly_report', 'clear_pending_bill'],
-            'Doctor'           => ['dashboard', 'consultation_room', 'optometrist_monthly_report', 'optometry_report_card'],
-            'Optometrist'      => ['dashboard', 'consultation_room', 'optometrist_monthly_report', 'optometry_report_card'],
-            'Optician'         => ['dashboard', 'optician_center', 'dispensing'],
-            'Pharmacist'       => ['dashboard', 'medicine_center', 'dispensing'],
-            'Sales Manager'    => ['dashboard', 'sales_center', 'sales_management', 'sales', 'sales_manager_monthly_report', 'sales_report_card'],
-            'Sales'            => ['dashboard', 'sales_center', 'sales_management', 'sales', 'sales_report_card'],
-            'Storekeeper'      => ['dashboard', 'inventory_management'],
-            'Inventory Manager'=> ['dashboard', 'inventory_management'],
-            'Accountant'       => ['dashboard', 'financial_management'],
-            'Finance Manager'  => ['dashboard', 'financial_management'],
-            'HR'               => ['dashboard', 'employee_management', 'user_management'],
-            'Marketing'        => ['dashboard', 'marketing', 'marketing_operations_monthly_report', 'office_calendar', 'crm_reports'],
-            'Marketing Manager'=> ['dashboard', 'marketing', 'marketing_operations_monthly_report', 'office_calendar', 'crm_reports'],
-        ];
-
-        return $roleMap[$role] ?? ['dashboard'];
+        return response()->json(['message' => 'Unauthorized - Required privilege: ' . str_replace('|', ' or ', $privilege)], 403);
     }
 }

@@ -18,6 +18,7 @@ import Table from "../../../components/Table";
 import PatientDetails from "../../reception/patients/PatientDetails";
 import Descriptions from "../../../components/Descriptions";
 import ConfirmationDialog from "../../../components/ConfirmationDialog";
+import ReasonDialog from "../../../components/ReasonDialog";
 import PatientBillPayments from "./PatientBillPayments";
 import BillPDF from "./BillPDF";
 
@@ -136,6 +137,26 @@ const PatientBill = () => {
     );
 
     modalRef.current.open("Clear Bill", component, "sm");
+  };
+
+  // Clearing a bill that is not fully paid writes off the balance: it needs a reason.
+  const confirmWriteOff = () => {
+    setError(null);
+
+    let component = (
+      <ReasonDialog
+        message={`This bill still has ${numberFormat(getAmountRemaining())} to pay. Clearing it now writes that amount off. Why is it being cleared unpaid?`}
+        label="Reason for clearing unpaid"
+        okLabel="Clear Unpaid"
+        onCancel={() => modalRef.current.close()}
+        onOk={(reason) => {
+          modalRef.current.close();
+          handlePatch(null, { reason });
+        }}
+      />
+    );
+
+    modalRef.current.open("Clear Unpaid Bill", component, "sm");
   };
 
   const getTotalAmount = () => {
@@ -289,6 +310,16 @@ const PatientBill = () => {
             >
               Bill Payments
             </Button>
+            {bill.status === "Pending" && getAmountRemaining() > 0 ? (
+              <Button
+                disabled={loading}
+                variant="outlined"
+                color="error"
+                onClick={confirmWriteOff}
+              >
+                Clear Unpaid
+              </Button>
+            ) : null}
             {bill.status === "Pending" ? (
               <Button
                 disabled={loading || getAmountRemaining() > 0}

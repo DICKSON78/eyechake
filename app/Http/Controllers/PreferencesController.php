@@ -38,9 +38,14 @@ class PreferencesController extends Controller
 
         $data = [];
         $preferences = $request->json('preferences');
-        $clinic_id = $request->user()->clinic_id;
+        // The clinic that is open (a Director may be setting up a branch), else the user's own.
+        $clinic_id = \App\Support\ClinicContext::id() ?? $request->user()->clinic_id;
 
         foreach ($preferences as &$input) {
+            if ($input['key'] === \App\Support\DiscountPolicy::PREFERENCE_KEY
+                && (!is_numeric($input['value']) || $input['value'] < 0 || $input['value'] > 100)) {
+                return $this->sendError('The discount limit must be a number from 0 to 100.', Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
             $preference = Preference::where('clinic_id', $clinic_id)
                 ->where('key', $input['key'])
                 ->first();

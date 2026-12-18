@@ -19,6 +19,7 @@ import {
   AddRounded as AddIcon,
   AssessmentRounded as PerformanceIcon,
   LeaderboardRounded as BranchPerformanceIcon,
+  FactCheckRounded as ReviewListIcon,
   AssignmentRounded as PrescriptionIcon,
   BadgeRounded as JobTitlesIcon,
   BusinessCenterRounded as DirectorIcon,
@@ -402,6 +403,12 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
           title: "Branch Performance",
           icon: <BranchPerformanceIcon />,
           to: "/director/branch-performance",
+          show: canManageClinics(user),
+        },
+        {
+          title: "Review List",
+          icon: <ReviewListIcon />,
+          to: "/director/review-list",
           show: canManageClinics(user),
         },
         {

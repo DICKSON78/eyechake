@@ -96,7 +96,7 @@ class ItemPricesController extends Controller
         ]);
 
         $data = ItemPrice::findOrFail($id);
-        $data->update($request->all());
+        $data->update($request->only('unit_price', 'payment_mode_id'));
         return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
     }
 

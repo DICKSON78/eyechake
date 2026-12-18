@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,7 +10,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class PatientPaymentCacheItem extends Model
 {
-    use BelongsToClinic, HasFactory;
+    use Auditable, BelongsToClinic, HasFactory;
+
+    /** Fields whose changes go to the financial audit log. */
+    public $auditFields = ['item_id', 'unit_price', 'quantity'];
+
+    /** Pending items are removed in normal work; paid ones cannot be removed at all. */
+    public $auditDeletes = false;
 
     protected $fillable = [
         'payment_cache_id', 'item_id', 'medicine_id', 'consultation_type_id', 'consultant_id', 'payment_mode_id',

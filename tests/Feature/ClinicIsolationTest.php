@@ -329,7 +329,7 @@ class ClinicIsolationTest extends TestCase
         $notValidated = [
             'users', 'department_reports', 'department_kpi_targets', 'performance_targets', 'email_alert_settings',
             'department_performance_reports', 'department_performance_access', 'department_performance_accesses',
-            'department_performance_audit_logs',
+            'department_performance_audit_logs', 'financial_audit_logs',
         ];
         $tables = DB::table('information_schema.columns')
             ->where('table_schema', DB::getDatabaseName())->where('column_name', 'clinic_id')

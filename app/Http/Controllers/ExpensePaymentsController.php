@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Traits\ApiResponse;
+use App\Models\Expense;
 use App\Models\ExpensePayment;
+use App\Support\Privileges;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -90,13 +93,22 @@ class ExpensePaymentsController extends Controller
     {
         $request->validate([
             'expense_id' => 'required|exists:expenses,id',
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|numeric|gt:0',
             'channel_id' => 'required|exists:payment_channels,id',
         ]);
 
-        $input = $request->all();
-        $input['created_by'] = $request->user()->id;
-        $data = ExpensePayment::create($input);
+        $data = DB::transaction(function () use ($request) {
+            $expense = Expense::lockForUpdate()->findOrFail($request->expense_id);
+            $this->assertWithinExpense($expense, (float) $request->amount);
+
+            return ExpensePayment::create([
+                'expense_id' => $expense->id,
+                'amount' => $request->amount,
+                'description' => $request->description,
+                'channel_id' => $request->channel_id,
+                'created_by' => $request->user()->id,
+            ]);
+        });
         return $this->sendResponse($data, Response::HTTP_OK, 'Created successfully.');
     }
 
@@ -127,7 +139,13 @@ class ExpensePaymentsController extends Controller
         ]);
 
         $data = ExpensePayment::findOrFail($id);
-        $data->update($request->all());
+
+        if ($request->has('amount')) {
+            $expense = Expense::findOrFail($data->expense_id);
+            $this->assertWithinExpense($expense, (float) $request->amount, $data->id);
+        }
+
+        $data->update($request->only('amount', 'description', 'channel_id'));
         return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
     }
 
@@ -137,10 +155,37 @@ class ExpensePaymentsController extends Controller
      * @param  int $id
      * @return \Illuminate\Http\Response
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        $request->validate(['reason' => 'nullable|string|max:1000']);
+
         $data = ExpensePayment::findOrFail($id);
+        $user = $request->user();
+
+        $ownToday = (int) $data->created_by === (int) $user->id && optional($data->created_at)->isToday();
+        if (!$ownToday && !Privileges::has($user, 'financial_management')) {
+            return $this->sendError('You can delete only a payment you recorded today. Ask a user with the Financial Management privilege.', Response::HTTP_FORBIDDEN);
+        }
+        if (trim((string) $request->reason) === '') {
+            return $this->sendError('Write the reason for deleting this payment.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         $data->delete();
         return $this->sendResponse($data, Response::HTTP_OK, 'Deleted successfully.');
+    }
+
+    /** Payments of an expense may never add up to more than the expense itself. */
+    private function assertWithinExpense(Expense $expense, float $amount, ?int $exceptPaymentId = null): void
+    {
+        $paid = (float) ExpensePayment::where('expense_id', $expense->id)
+            ->when($exceptPaymentId, fn ($q) => $q->where('id', '!=', $exceptPaymentId))
+            ->sum('amount');
+        $left = max(0, (float) $expense->total_amount - $paid);
+
+        if ($amount > $left + 0.0001) {
+            abort(response()->json([
+                'message' => 'This payment is more than what is left to pay on the expense (' . number_format($left) . ').',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY));
+        }
     }
 }

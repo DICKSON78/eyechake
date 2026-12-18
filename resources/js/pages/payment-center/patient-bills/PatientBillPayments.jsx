@@ -12,6 +12,7 @@ import {
   LinearProgress,
   Tooltip,
 } from "@mui/material";
+import ReasonDialog from "../../../components/ReasonDialog";
 import DeleteIcon from "@mui/icons-material/DeleteRounded";
 import Form from "../../../components/Form";
 import TextField from "../../../components/TextField";
@@ -136,10 +137,19 @@ const PatientBillPayments = ({ bill, fetchBill, modal }) => {
     }
   };
 
+  // Deleting a payment needs a reason; it is shown to the Director.
+  const [pendingDelete, setPendingDelete] = useState(null);
+
   const handleSubmitDelete = (item) => {
+    setPendingDelete(item);
+  };
+
+  const submitDelete = (reason) => {
+    const item = pendingDelete;
+    setPendingDelete(null);
     setData(null);
     setError(null);
-    handleDelete(`api/patient-item-bill-payments/${item.id}`);
+    handleDelete(`api/patient-item-bill-payments/${item.id}?reason=${encodeURIComponent(reason)}`);
   };
 
   const getTotalAmount = () => {
@@ -150,6 +160,20 @@ const PatientBillPayments = ({ bill, fetchBill, modal }) => {
     <React.Fragment>
       {loadingFetchBillPayments || loadingPost || loadingDelete ? (
         <LinearProgress />
+      ) : null}
+      {pendingDelete ? (
+        <Card
+          variant="outlined"
+          sx={{ m: 2, mb: 0 }}
+        >
+          <ReasonDialog
+            message={`Delete the payment of ${numberFormat(pendingDelete.amount)}? Write why it is being deleted.`}
+            label="Reason for deleting"
+            okLabel="Delete"
+            onCancel={() => setPendingDelete(null)}
+            onOk={submitDelete}
+          />
+        </Card>
       ) : null}
       <CardContent>
         <Grid

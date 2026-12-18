@@ -201,8 +201,18 @@ class StocktakesController extends Controller
                 return $this->sendResponse(null, Response::HTTP_BAD_REQUEST, 'Stocktake has already been applied.');
             }
 
+            $changes = [];
             foreach ($stocktake->items as $stocktakeItem) {
                 if ($stocktakeItem->item) {
+                    $before = (float) $stocktakeItem->item->balance;
+                    if (abs($before - (float) $stocktakeItem->quantity) > 0.0001) {
+                        $changes[] = [
+                            'item' => $stocktakeItem->item->name,
+                            'from' => $before,
+                            'to' => (float) $stocktakeItem->quantity,
+                        ];
+                    }
+
                     // Special handling for frame items to ensure proper counting
                     if ($this->isFrameItem($stocktakeItem->item)) {
                         \Log::info('Applying stocktake for frame item', [
@@ -213,10 +223,11 @@ class StocktakesController extends Controller
                         ]);
                     }
                     
-                    $stocktakeItem->item->update([
+                    // Logged once for the whole stocktake below, not item by item.
+                    \App\Support\AuditTrail::quietly(fn () => $stocktakeItem->item->update([
                         'balance' => $stocktakeItem->quantity, // Use stocktake quantity directly
                         'new_balance' => $stocktakeItem->quantity, // Sync new_balance
-                    ]);
+                    ]));
 
                     // Clear relevant dashboard caches
                     try {
@@ -235,6 +246,13 @@ class StocktakesController extends Controller
             }
 
             $stocktake->update(['status' => 'Applied']);
+
+            if ($changes) {
+                \App\Support\AuditTrail::record($stocktake, 'stocktake_applied', null, [
+                    'items_changed' => count($changes),
+                    'changes' => array_slice($changes, 0, 200),
+                ], request('reason'));
+            }
 
             return $this->sendResponse($stocktake, Response::HTTP_OK, 'Stocktake applied successfully.');
         } catch (\Exception $e) {

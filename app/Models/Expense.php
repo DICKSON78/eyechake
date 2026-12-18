@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToClinic;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,9 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class Expense extends Model
 {
-    use BelongsToClinic, HasFactory;
+    use Auditable, BelongsToClinic, HasFactory;
 
     protected $table = 'expenses';
+
+    /** Fields whose changes go to the financial audit log. */
+    public $auditFields = ['category_id', 'total_amount', 'expense_date'];
 
     protected $fillable = ['category_id', 'total_amount', 'description', 'expense_date', 'created_by', 'running_cost', 'improvement_cost'];
 

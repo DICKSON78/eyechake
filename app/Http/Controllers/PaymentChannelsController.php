@@ -109,7 +109,7 @@ class PaymentChannelsController extends Controller
         ]);
 
         $data = PaymentChannel::findOrFail($id);
-        $data->update($request->all());
+        $data->update($request->only('name', 'description', 'status'));
         return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
     }
 

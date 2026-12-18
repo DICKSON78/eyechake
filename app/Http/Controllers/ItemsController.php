@@ -259,7 +259,8 @@ class ItemsController extends Controller
         ]);
 
         $data = Item::findOrFail($id);
-        $data->update($request->all());
+        // Stock is changed only by a stocktake or by dispensing, never by editing the item.
+        $data->update($request->except('balance', 'new_balance', 'clinic_id', 'id'));
         return $this->sendResponse($data, Response::HTTP_OK, 'Saved successfully.');
     }
 
