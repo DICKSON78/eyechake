@@ -27,6 +27,7 @@ ChartJS.register(
 
 import App from "./components/App";
 import ErrorBoundary from "./components/ErrorBoundary";
+import startAutoUpdate from "./helpers/autoUpdate";
 
 // Hide console errors in production
 if (process.env.NODE_ENV === 'production') {
@@ -48,6 +49,9 @@ if (!rootElement) {
 } else {
   console.log('Creating React root...');
   const root = ReactDOM.createRoot(rootElement);
+
+  // Pick up new deployments without a manual refresh.
+  startAutoUpdate();
 
   console.log('Rendering React app...');
   root.render(
