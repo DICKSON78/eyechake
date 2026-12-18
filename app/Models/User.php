@@ -28,14 +28,15 @@ class User extends Authenticatable
         return $this->belongsTo(Clinic::class, 'clinic_id');
     }
 
+    // An employee's department and job title belong to their own branch, which may not be the open one.
     public function department()
     {
-        return $this->belongsTo(Department::class, 'department_id');
+        return $this->belongsTo(Department::class, 'department_id')->withoutGlobalScope('clinic');
     }
 
     public function job_title()
     {
-        return $this->belongsTo(JobTitle::class, 'job_title_id');
+        return $this->belongsTo(JobTitle::class, 'job_title_id')->withoutGlobalScope('clinic');
     }
 
     public function privileges()

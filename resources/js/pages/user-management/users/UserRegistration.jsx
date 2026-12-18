@@ -42,8 +42,11 @@ import Select from "../../../components/Select";
 
 import { useFetch, usePost, useToast } from "../../../hooks";
 import { formatDateForDb, formatError, getPrivileges, getPrivilegesForDepartment } from "../../../helpers";
+import { canManageClinics } from "../../../helpers/activeClinic";
 
 const UserRegistration = () => {
+  // The Director/Admin choose the branch the employee works in; staff register into their own clinic.
+  const branches = canManageClinics(window.user) ? window.user?.clinics || [] : [];
   const addToast = useToast();
   const navigate = useNavigate();
 
@@ -110,6 +113,7 @@ const UserRegistration = () => {
     password: undefined,
     role: "Client",
     privileges: [],
+    branch_id: window.user?.clinic_id,
   });
 
   const { data, loading, error, handlePost } = usePost("api/users", {
@@ -355,7 +359,23 @@ const UserRegistration = () => {
                 <Divider />
                 <CardContent>
                   <Grid container spacing={2}>
-                    {window.user?.clinic?.name ? (
+                    {branches.length > 1 ? (
+                      <Grid size={{ xs: 12 }} sx={{ width: "100%" }}>
+                        <Box sx={{ maxWidth: { md: 480 } }}>
+                        <Select
+                          label="Branch"
+                          fullWidth
+                          required
+                          options={branches}
+                          optionsLabel="name"
+                          optionsValue="id"
+                          value={formData.branch_id}
+                          onChange={(value) => setFormData({ ...formData, branch_id: value })}
+                          helperText="The employee signs in to this branch and works there only."
+                        />
+                        </Box>
+                      </Grid>
+                    ) : window.user?.clinic?.name ? (
                       <Grid item xs={12}>
                         <Alert severity="info">
                           This employee will be registered in{" "}

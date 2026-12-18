@@ -9,8 +9,17 @@ import Select from "../../../components/Select";
 import useFetch from "../../../hooks/useFetch";
 
 import { throttle } from "../../../helpers";
+import { canManageClinics } from "../../../helpers/activeClinic";
 
 const Filters = ({ params, setParams, ...rest }) => {
+  const managesBranches = canManageClinics(window.user);
+  const { data: clinics } = useFetch(
+    "api/clinics",
+    { per_page: 100 },
+    managesBranches,
+    [],
+    (response) => response.data.data.data
+  );
   const { data: departments } = useFetch(
     "api/departments",
     {
@@ -46,12 +55,20 @@ const Filters = ({ params, setParams, ...rest }) => {
           container
           spacing={2}
         >
-          <Grid
-            item
-            md
-            sm={6}
-            xs={12}
-          >
+          {managesBranches ? (
+            <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
+              <Select
+                label="Branch"
+                fullWidth
+                options={[{ id: "all", name: "All branches" }, ...(clinics || [])]}
+                optionsLabel="name"
+                optionsValue="id"
+                value={params.branch_id ?? "all"}
+                onChange={(value) => setParams({ ...params, branch_id: value || "all", page: 1 })}
+              />
+            </Grid>
+          ) : null}
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
             <TextField
               fullWidth
               label="Full Name"
@@ -68,12 +85,7 @@ const Filters = ({ params, setParams, ...rest }) => {
               }
             />
           </Grid>
-          <Grid
-            item
-            md
-            sm={6}
-            xs={12}
-          >
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
             <TextField
               fullWidth
               label="Employee Number"
@@ -93,12 +105,7 @@ const Filters = ({ params, setParams, ...rest }) => {
               }
             />
           </Grid>
-          <Grid
-            item
-            md
-            sm={6}
-            xs={12}
-          >
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
             <Select
               label="Gender"
               fullWidth
@@ -107,12 +114,7 @@ const Filters = ({ params, setParams, ...rest }) => {
               onChange={(value) => setParams({ ...params, gender: value })}
             />
           </Grid>
-          <Grid
-            item
-            md
-            sm={6}
-            xs={12}
-          >
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
             <Select
               label="Department"
               fullWidth
@@ -125,12 +127,7 @@ const Filters = ({ params, setParams, ...rest }) => {
               }
             />
           </Grid>
-          <Grid
-            item
-            md
-            sm={6}
-            xs={12}
-          >
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
             <Select
               label="Job Title"
               fullWidth

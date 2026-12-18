@@ -146,6 +146,33 @@ class ClinicIsolationTest extends TestCase
         $this->as($this->staffA)->getJson('/api/director/branch-performance')->assertForbidden();
     }
 
+    public function test_director_sees_and_registers_employees_of_every_branch()
+    {
+        $c = $this->as($this->director)->postJson('/api/clinics', ['name' => 'Clinic C'])->assertOk()->json('data.id');
+        $optometry = DB::table('departments')->where('clinic_id', $this->a)->where('name', 'Optometry')->value('id');
+
+        // Registered from Clinic A, into the clean Clinic C: C gets its own Optometry department.
+        $id = $this->as($this->director, $this->a)->postJson('/api/users', [
+            'first_name' => 'New', 'last_name' => 'Optometrist', 'username' => 'new.opt.' . uniqid(), 'gender' => 'Female',
+            'password' => 'secret123', 'role' => 'Optometrist', 'department_id' => $optometry, 'branch_id' => $c,
+        ])->assertOk()->json('data.id');
+        $saved = DB::table('users')->find($id);
+        $this->assertEquals($c, $saved->clinic_id);
+        $this->assertSame('Optometry', DB::table('departments')->where('id', $saved->department_id)->where('clinic_id', $c)->value('name'));
+
+        // The list shows every branch with branch_id=all, each employee with their branch; the open clinic by default.
+        $all = collect($this->as($this->director, $this->a)->getJson('/api/users?branch_id=all&per_page=500')->assertOk()->json('data.data'));
+        $this->assertSame('Clinic C', $all->firstWhere('id', $id)['clinic']['name']);
+        $this->assertNotNull($all->firstWhere('id', $this->staffB->id));
+        $open = collect($this->as($this->director, $this->a)->getJson('/api/users?per_page=500')->json('data.data'));
+        $this->assertNull($open->firstWhere('id', $id));
+        $this->as($this->director, $this->a)->getJson("/api/users/{$this->staffB->id}")->assertOk();
+
+        // Staff cannot widen the list or register into another branch.
+        $mine = collect($this->as($this->staffA)->getJson('/api/users?branch_id=all&per_page=500')->assertOk()->json('data.data'));
+        $this->assertNull($mine->firstWhere('id', $this->staffB->id));
+    }
+
     public function test_unknown_clinic_is_refused_instead_of_using_another_one()
     {
         $this->as($this->director, 999999)->getJson('/api/patients')

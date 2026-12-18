@@ -26,18 +26,41 @@ class UsersController extends Controller
     {
         $user = $request->user();
         $per_page = $request->per_page ?? 25;
-        $clinic_id = $user->is_admin ? $request->clinic_id : $user->clinic_id;
+        // Staff see their own clinic. The Director/Admin see the open clinic by default (lists that
+        // pick a colleague rely on it), every branch with branch_id=all, or one chosen branch.
+        $clinic_id = ClinicContext::id();
+        if ($user->canManageClinics() && $request->filled('branch_id')) {
+            $clinic_id = $request->branch_id === 'all' ? null : (int) $request->branch_id;
+        }
 
         // Everyone may pick a colleague from the list, but personal details and access
         // rights are only for those who manage employees.
         $manages_employees = $this->managesEmployees($user);
 
-        $data = User::with($manages_employees ? ['job_title', 'department', 'creator'] : [])
+        $data = User::with($manages_employees ? ['job_title', 'department', 'creator', 'clinic:id,name'] : ['clinic:id,name'])
             ->when(!$manages_employees, function ($query) {
                 $query->select(['id', 'clinic_id', 'first_name', 'middle_name', 'last_name', 'designation', 'role', 'status']);
             })
             ->when($clinic_id, function ($query) use ($clinic_id) {
                 $query->where('clinic_id', $clinic_id);
+            })
+            ->when($request->name, function ($query) use ($request) {
+                $query->whereRaw("CONCAT_WS(' ', first_name, middle_name, last_name) LIKE ?", ['%' . $request->name . '%']);
+            })
+            ->when($request->employee_number, function ($query) use ($request) {
+                $query->where('employee_number', 'like', '%' . $request->employee_number . '%');
+            })
+            ->when($request->gender, function ($query) use ($request) {
+                $query->where('gender', $request->gender);
+            })
+            // Departments and job titles are per clinic: match by name so the filter works across branches.
+            ->when($request->department_id, function ($query) use ($request) {
+                $query->whereIn('department_id', DB::table('departments')
+                    ->where('name', DB::table('departments')->where('id', $request->department_id)->value('name'))->pluck('id'));
+            })
+            ->when($request->job_title_id, function ($query) use ($request) {
+                $query->whereIn('job_title_id', DB::table('job_titles')
+                    ->where('name', DB::table('job_titles')->where('id', $request->job_title_id)->value('name'))->pluck('id'));
             })
             ->when($request->designation, function ($query) use ($request) {
                 $query->where('designation', $request->designation);
@@ -71,9 +94,13 @@ class UsersController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
-        $clinic_id = $user->is_admin ? $request->clinic_id : $user->clinic_id;
+        // The Director/Admin choose the branch; everyone else registers into their own clinic.
+        $clinic_id = $user->canManageClinics() && $request->filled('branch_id')
+            ? (int) $request->branch_id
+            : ClinicContext::id();
 
         $validationRules = [
+            'branch_id' => 'nullable|integer|exists:clinics,id',
             'first_name' => 'required|string|max:255',
             'middle_name' => 'nullable|string|max:255',
             'last_name' => 'required|string|max:255',
@@ -95,8 +122,13 @@ class UsersController extends Controller
         $request->validate($validationRules);
         $this->guardManagerRoles($request);
 
-        $input = $request->except('password', 'privileges', 'clinic_id', 'assigned_clinic_id');
+        $input = $request->except('password', 'privileges', 'clinic_id', 'assigned_clinic_id', 'branch_id');
         $input['clinic_id'] = $clinic_id;
+        // The form lists the open clinic's departments and job titles: use the chosen branch's own.
+        if ($clinic_id !== (int) ClinicContext::id()) {
+            $input['department_id'] = $this->sameNameInClinic('departments', $request->department_id, $clinic_id);
+            $input['job_title_id'] = $this->sameNameInClinic('job_titles', $request->job_title_id, $clinic_id);
+        }
         $input['created_by'] = $user->id;
         $input['password'] = \Illuminate\Support\Facades\Hash::make($request->password);
 
@@ -127,7 +159,7 @@ class UsersController extends Controller
      */
     public function show($id)
     {
-        $data = User::with(['job_title', 'creator'])->where('clinic_id', ClinicContext::id())->findOrFail($id);
+        $data = $this->employees()->with(['job_title', 'creator', 'clinic:id,name'])->findOrFail($id);
         $data->append('privileges');
         // Privileges are returned as array via the getPrivilegesAttribute accessor
         return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
@@ -149,7 +181,7 @@ class UsersController extends Controller
                 'has_password' => $request->has('password'),
             ]);
 
-            $data = User::where('clinic_id', ClinicContext::id())->findOrFail($id);
+            $data = $this->employees()->findOrFail($id);
 
             // Only validate password if it's being updated
             $rules = [
@@ -189,9 +221,14 @@ class UsersController extends Controller
                     return $this->sendError('Only the Director or an Admin can move an employee to another clinic.', Response::HTTP_FORBIDDEN);
                 }
                 $input['clinic_id'] = $new_clinic_id;
-                // These lists belong to the old clinic.
-                $input['department_id'] = $this->sameNameInClinic('departments', $data->department_id, $new_clinic_id);
-                $input['job_title_id'] = $this->sameNameInClinic('job_titles', $data->job_title_id, $new_clinic_id);
+            }
+
+            // The form lists the open clinic's departments and job titles; the employee's branch
+            // may be another one, so keep them pointing at that branch's own lists.
+            $target_clinic = (int) ($input['clinic_id'] ?? $data->clinic_id);
+            if ($target_clinic !== (int) ClinicContext::id() || $target_clinic !== (int) $data->clinic_id) {
+                $input['department_id'] = $this->sameNameInClinic('departments', $request->has('department_id') ? $request->department_id : $data->department_id, $target_clinic);
+                $input['job_title_id'] = $this->sameNameInClinic('job_titles', $request->has('job_title_id') ? $request->job_title_id : $data->job_title_id, $target_clinic);
             }
 
             // Only update password when caller explicitly sends a non-empty value.
@@ -277,11 +314,38 @@ class UsersController extends Controller
         }
     }
 
+    /** The Director/Admin manage the employees of every branch; others only their own clinic's. */
+    private function employees()
+    {
+        return User::query()->when(
+            !request()->user()->canManageClinics(),
+            fn ($query) => $query->where('clinic_id', ClinicContext::id())
+        );
+    }
+
+    /**
+     * The other clinic's department or job title with the same name. A clinic that does not have
+     * it yet (a new, clean branch) gets it, so the employee keeps the department they work in.
+     */
     private function sameNameInClinic(string $table, $id, int $clinicId)
     {
-        $name = DB::table($table)->where('id', $id)->value('name');
+        $source = $id ? DB::table($table)->where('id', $id)->first() : null;
+        if (!$source) {
+            return null;
+        }
+        if ((int) $source->clinic_id === $clinicId) {
+            return $source->id;
+        }
 
-        return $name === null ? null : DB::table($table)->where('clinic_id', $clinicId)->where('name', $name)->value('id');
+        return DB::table($table)->where('clinic_id', $clinicId)->where('name', $source->name)->value('id')
+            ?? DB::table($table)->insertGetId([
+                'clinic_id' => $clinicId,
+                'name' => $source->name,
+                'description' => $source->description,
+                'status' => 'Active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
     }
 
     /**

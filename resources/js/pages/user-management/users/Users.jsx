@@ -32,6 +32,7 @@ import EditUserAccessDetails from "./EditUserAccessDetails";
 
 import { useFetch, useToast } from "../../../hooks";
 import { formatError } from "../../../helpers";
+import { canManageClinics } from "../../../helpers/activeClinic";
 
 const Users = () => {
   const addToast = useToast();
@@ -45,7 +46,8 @@ const Users = () => {
   const [params, setParams] = useState({
     page: 1,
     per_page: 25,
-    clinic_id: undefined,
+    // The Director/Admin see the employees of every branch, each with their branch.
+    branch_id: canManageClinics(window.user) ? "all" : undefined,
     employee_number: undefined,
     name: undefined,
     status: undefined,
@@ -326,7 +328,7 @@ const Users = () => {
                 field: "clinic_id",
                 headerName: "Branch",
                 valueGetter: (item) => item.clinic?.name,
-                show: window.user.role === "Admin",
+                show: canManageClinics(window.user),
                 hideOnMobile: true,
               },
               {
