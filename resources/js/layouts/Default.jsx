@@ -62,7 +62,7 @@ import loader from "../../images/loader.svg";
 import useFetch from "../hooks/useFetch";
 import { useFilterContext } from "../contexts/FilterContext";
 
-import { numberFormat } from "../helpers";
+import { numberFormat, shortName } from "../helpers";
 import { clearActiveClinic } from "../helpers/activeClinic";
 
 const drawerWidth = 272;
@@ -509,7 +509,7 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
                         variant="body2"
                         color="primary.contrastText"
                       >
-                        {userData.full_name}
+                        {shortName(userData.full_name)}
                       </Typography>
                       <ChevronDownIcon sx={{ ml: 0.5 }} />
                     </Stack>
@@ -631,7 +631,7 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
             onClose={handleAccountMenuClose}
           >
             <CardHeader
-              title={userData.full_name}
+              title={shortName(userData.full_name)}
               subheader={userData.job_title?.name}
               titleTypographyProps={{
                 variant: "subtitle1",

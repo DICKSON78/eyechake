@@ -568,3 +568,14 @@ export const getPrivilegesForDepartment = (departmentName) => {
 
   return [];
 };
+
+/**
+ * A person's name for the top bar: drops any note in brackets that was typed into the name
+ * ("Opt.Sibtwain Kassim (Optometrist& ophthalmic assistance)" -> "Opt. Sibtwain Kassim").
+ */
+export const shortName = (name = "") =>
+  String(name)
+    .replace(/\([^)]*\)?/g, " ")
+    .replace(/\b(Opt|Dr|Mr|Mrs|Ms|Prof)\.(?=\S)/gi, "$1. ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
