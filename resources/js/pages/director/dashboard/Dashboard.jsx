@@ -176,13 +176,6 @@ const Dashboard = () => {
     true,
     null,
     (response) => {
-      console.log('Director Dashboard API Response:', response);
-      console.log('Director Dashboard API Data:', response.data);
-      console.log('Director Dashboard API Data Data:', response.data?.data);
-      console.log('Director Dashboard Summary:', response.data?.data?.summary);
-      console.log('Director Dashboard Revenue New:', response.data?.data?.summary?.revenue_new_consultation);
-      console.log('Director Dashboard Revenue Return:', response.data?.data?.summary?.revenue_return_consultation);
-      console.log('Director Dashboard Consulted Patients:', response.data?.data?.summary?.consulted_patients);
       return response.data.data;
     }
   );
@@ -217,33 +210,15 @@ const Dashboard = () => {
     true,
     null,
     (response) => {
-      console.log('Consultation Dashboard API Response:', response);
-      console.log('Consultation Dashboard API Data:', response.data);
-      console.log('Consultation Dashboard API Data Data:', response.data?.data);
-      console.log('Consultation Dashboard Summary:', response.data?.data?.summary);
-      console.log('Consultation Dashboard Summary ALL FIELDS:', Object.keys(response.data?.data?.summary || {}));
-      console.log('Consultation Dashboard Total Patients Seen:', response.data?.data?.summary?.total_patients_seen);
-      console.log('Consultation Dashboard Patients Waiting:', response.data?.data?.summary?.total_patients_waiting);
-      console.log('Consultation Dashboard Consultations Today:', response.data?.data?.summary?.consultations_today);
-      console.log('Consultation Dashboard Total Consultations:', response.data?.data?.summary?.total_consultations);
-      console.log('Consultation Dashboard Pending Consultations:', response.data?.data?.summary?.pending_consultations);
-      console.log('Consultation Dashboard Completed Consultations:', response.data?.data?.summary?.completed_consultations);
       return response.data.data;
     }
   );
 
   useEffect(() => {
     document.title = `Dashboard - ${window.APP_NAME}`;
-    console.log('Director Dashboard - Director Data received:', directorData);
-    console.log('Director Dashboard - Consultation Data received:', consultationData);
-    console.log('Director Dashboard - Director Summary:', directorData?.summary);
-    console.log('Director Dashboard - Consultation Summary:', consultationData?.summary);
   }, [directorData, consultationData]);
 
-  useEffect(() => {
-    fetchDirector();
-    fetchFinancial();
-  }, [params.start_date, params.end_date, salesExpensesPeriod, patientRegistrationPeriod]);
+  // useFetch loads again by itself when the dates or periods change.
 
   useEffect(() => {
     if (directorError || financialError) {

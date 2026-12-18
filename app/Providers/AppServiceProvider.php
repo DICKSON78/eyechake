@@ -38,5 +38,8 @@ class AppServiceProvider extends ServiceProvider
         DepartmentPerformanceReport::observe(DepartmentPerformanceReportObserver::class);
         PatientItemPayment::observe(PatientItemPaymentObserver::class);
         PatientCheckIn::observe(PatientCheckInObserver::class);
+
+        // Keep the shared sidebar counts fresh whenever a patient moves.
+        \App\Support\NotificationCounts::watch();
     }
 }

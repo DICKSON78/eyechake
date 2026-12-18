@@ -472,7 +472,6 @@ class DirectorDashboardController extends Controller
             // Cash payments - proportional allocation
             $consultationCash = (float) (DB::table('patient_payment_cache_items as ppci')
                 ->join('patient_item_payments as pmt', 'ppci.item_payment_id', '=', 'pmt.id')
-                ->join(DB::raw('(SELECT item_payment_id, SUM(unit_price * quantity) as gross_total FROM patient_payment_cache_items WHERE item_payment_id IS NOT NULL GROUP BY item_payment_id) as totals'), 'ppci.item_payment_id', '=', 'totals.item_payment_id')
                 ->where('ppci.consultation_type_id', 4)
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
@@ -498,13 +497,14 @@ class DirectorDashboardController extends Controller
             $data['summary']['consultation'] = $consultationCash + $consultationBill;
             
             // Consultation Purchases (COGS) - status-based for cost tracking
-            $consultationPurchasesQuery = DB::table('patient_payment_cache_items as ppci')
+            $consultationPurchasesQuery = DB::query()
+                // Only the items dated in the period (DATE(COALESCE(served_at, created_at))), found by index.
+                ->fromSub($this->itemsDatedIn($start_date, $end_date), 'dated')
+                ->join('patient_payment_cache_items as ppci', 'ppci.id', '=', 'dated.id')
                 ->join('items as it', 'ppci.item_id', '=', 'it.id')
                 ->join('patient_payment_cache as ppc', 'ppci.payment_cache_id', '=', 'ppc.id')
                 ->join('users as u', 'ppc.created_by', '=', 'u.id')
                 ->whereIn('ppci.status', ['Paid', 'Billed', 'Served'])
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '>=', $start_date)
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '<=', $end_date)
                 ->where('ppci.consultation_type_id', 4);
             
             if ($clinic_id) {
@@ -527,7 +527,6 @@ class DirectorDashboardController extends Controller
             $pharmacyCash = (float) (DB::table('patient_payment_cache_items as ppci')
                 ->join('patient_item_payments as pmt', 'ppci.item_payment_id', '=', 'pmt.id')
                 ->join('consultation_types as ct', 'ppci.consultation_type_id', '=', 'ct.id')
-                ->join(DB::raw('(SELECT item_payment_id, SUM(unit_price * quantity) as gross_total FROM patient_payment_cache_items WHERE item_payment_id IS NOT NULL GROUP BY item_payment_id) as totals'), 'ppci.item_payment_id', '=', 'totals.item_payment_id')
                 ->whereRaw('LOWER(ct.name) = ?', ['pharmacy'])
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
@@ -554,14 +553,15 @@ class DirectorDashboardController extends Controller
             $data['summary']['pharmacy'] = $pharmacyCash + $pharmacyBill;
             
             // Pharmacy Purchases (COGS)
-            $pharmacyPurchasesQuery = DB::table('patient_payment_cache_items as ppci')
+            $pharmacyPurchasesQuery = DB::query()
+                // Only the items dated in the period (DATE(COALESCE(served_at, created_at))), found by index.
+                ->fromSub($this->itemsDatedIn($start_date, $end_date), 'dated')
+                ->join('patient_payment_cache_items as ppci', 'ppci.id', '=', 'dated.id')
                 ->join('items as it', 'ppci.item_id', '=', 'it.id')
                 ->join('consultation_types as ct', 'ppci.consultation_type_id', '=', 'ct.id')
                 ->join('patient_payment_cache as ppc', 'ppci.payment_cache_id', '=', 'ppc.id')
                 ->join('users as u', 'ppc.created_by', '=', 'u.id')
                 ->whereIn('ppci.status', ['Paid', 'Billed', 'Served'])
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '>=', $start_date)
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '<=', $end_date)
                 ->whereRaw('LOWER(ct.name) = ?', ['pharmacy']);
             
             if ($clinic_id) {
@@ -585,7 +585,6 @@ class DirectorDashboardController extends Controller
                 ->join('patient_item_payments as pmt', 'ppci.item_payment_id', '=', 'pmt.id')
                 ->join('items as it', 'ppci.item_id', '=', 'it.id')
                 ->join('consultation_types as ct', 'ppci.consultation_type_id', '=', 'ct.id')
-                ->join(DB::raw('(SELECT item_payment_id, SUM(unit_price * quantity) as gross_total FROM patient_payment_cache_items WHERE item_payment_id IS NOT NULL GROUP BY item_payment_id) as totals'), 'ppci.item_payment_id', '=', 'totals.item_payment_id')
                 ->whereRaw('LOWER(ct.name) = ?', ['glass'])
                 ->where('it.item_type_id', '!=', 4)
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
@@ -615,14 +614,15 @@ class DirectorDashboardController extends Controller
             $data['summary']['glass'] = $glassCash + $glassBill;
             
             // Glass Purchases (COGS)
-            $glassPurchasesQuery = DB::table('patient_payment_cache_items as ppci')
+            $glassPurchasesQuery = DB::query()
+                // Only the items dated in the period (DATE(COALESCE(served_at, created_at))), found by index.
+                ->fromSub($this->itemsDatedIn($start_date, $end_date), 'dated')
+                ->join('patient_payment_cache_items as ppci', 'ppci.id', '=', 'dated.id')
                 ->join('items as it', 'ppci.item_id', '=', 'it.id')
                 ->join('consultation_types as ct', 'ppci.consultation_type_id', '=', 'ct.id')
                 ->join('patient_payment_cache as ppc', 'ppci.payment_cache_id', '=', 'ppc.id')
                 ->join('users as u', 'ppc.created_by', '=', 'u.id')
                 ->whereIn('ppci.status', ['Paid', 'Billed', 'Served'])
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '>=', $start_date)
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '<=', $end_date)
                 ->whereRaw('LOWER(ct.name) = ?', ['glass'])
                 ->where('it.item_type_id', '!=', 4);
             
@@ -646,7 +646,6 @@ class DirectorDashboardController extends Controller
             $frameCash = (float) (DB::table('patient_payment_cache_items as ppci')
                 ->join('patient_item_payments as pmt', 'ppci.item_payment_id', '=', 'pmt.id')
                 ->join('items as it', 'ppci.item_id', '=', 'it.id')
-                ->join(DB::raw('(SELECT item_payment_id, SUM(unit_price * quantity) as gross_total FROM patient_payment_cache_items WHERE item_payment_id IS NOT NULL GROUP BY item_payment_id) as totals'), 'ppci.item_payment_id', '=', 'totals.item_payment_id')
                 ->where('it.item_type_id', 4)
                 ->where('pmt.created_at', '>=', $start_date . ' 00:00:00')
                 ->where('pmt.created_at', '<=', $end_date . ' 23:59:59')
@@ -673,13 +672,14 @@ class DirectorDashboardController extends Controller
             $data['summary']['frame'] = $frameCash + $frameBill;
             
             // Frame Purchases (COGS)
-            $framePurchasesQuery = DB::table('patient_payment_cache_items as ppci')
+            $framePurchasesQuery = DB::query()
+                // Only the items dated in the period (DATE(COALESCE(served_at, created_at))), found by index.
+                ->fromSub($this->itemsDatedIn($start_date, $end_date), 'dated')
+                ->join('patient_payment_cache_items as ppci', 'ppci.id', '=', 'dated.id')
                 ->join('items as it', 'ppci.item_id', '=', 'it.id')
                 ->join('patient_payment_cache as ppc', 'ppci.payment_cache_id', '=', 'ppc.id')
                 ->join('users as u', 'ppc.created_by', '=', 'u.id')
                 ->whereIn('ppci.status', ['Paid', 'Billed', 'Served'])
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '>=', $start_date)
-                ->whereDate(DB::raw('COALESCE(ppci.served_at, ppci.created_at)'), '<=', $end_date)
                 ->where('it.item_type_id', 4);
             
             if ($clinic_id) {
@@ -1024,5 +1024,18 @@ class DirectorDashboardController extends Controller
 
         return $this->sendResponse($data, Response::HTTP_OK, 'Director Dashboard data retrieved successfully.');
     }
-}
 
+    /**
+     * Ids of patient items whose date (served, or created when not served yet) falls in the
+     * period. Written as two index lookups because DATE(COALESCE(...)) cannot use an index.
+     */
+    private function itemsDatedIn(string $start_date, string $end_date)
+    {
+        $range = [$start_date . ' 00:00:00', $end_date . ' 23:59:59'];
+
+        return DB::table('patient_payment_cache_items')->select('id')->whereBetween('served_at', $range)
+            ->unionAll(
+                DB::table('patient_payment_cache_items')->select('id')->whereNull('served_at')->whereBetween('created_at', $range)
+            );
+    }
+}

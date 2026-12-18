@@ -21,8 +21,8 @@ import SystemPreloader from "./SystemPreloader";
 import DefaultLayout from "../layouts/Default";
 import Login from "../pages/auth/Login";
 import RoleBasedDashboard from "./RoleBasedDashboard";
-import SalesExpenses from "../pages/dashboard/sales-expenses/SalesExpenses";
-import PatientRegistration from "../pages/dashboard/patient-registration/PatientRegistration";
+const SalesExpenses = lazy(() => import("../pages/dashboard/sales-expenses/SalesExpenses"));
+const PatientRegistration = lazy(() => import("../pages/dashboard/patient-registration/PatientRegistration"));
 
 // Lazy-load route modules to reduce initial bundle size
 const ReceptionRoutes = lazy(() => import("../pages/reception/ReceptionRoutes"));
@@ -48,22 +48,27 @@ const CRMReportsRoutes = lazy(() => import("../pages/crm-reports/CRMReportsRoute
 const OptometryReportsRoutes = lazy(() => import("../pages/optometry-reports/OptometryReportsRoutes"));
 const SalesReportsRoutes = lazy(() => import("../pages/sales-reports/SalesReportsRoutes"));
 
-import Home from "../Home";
-import About from "../About";
-import Features from "../Features";
-import Services from "../Services";
-import Books from "../Books";
-import Blog from "../Blog";
-import BlogArticle from "../BlogArticle";
-import Eyeware from "../Eyeware";
-import FAQ from "../FAQ";
-import Testimonials from "../Testimonials";
-import InsurancePayment from "../InsurancePayment";
-import Privacy from "../Privacy";
-import Terms from "../Terms";
-import Cookies from "../Cookies";
-import Contact from "../Contact";
-import Appointment from "../pages/appointments/Appointment";
+// Website pages load on their own, so staff never download them.
+const PublicPage = ({ children }) => (
+  <Suspense fallback={<SystemPreloader />}>{children}</Suspense>
+);
+
+const Home = lazy(() => import("../Home"));
+const About = lazy(() => import("../About"));
+const Features = lazy(() => import("../Features"));
+const Services = lazy(() => import("../Services"));
+const Books = lazy(() => import("../Books"));
+const Blog = lazy(() => import("../Blog"));
+const BlogArticle = lazy(() => import("../BlogArticle"));
+const Eyeware = lazy(() => import("../Eyeware"));
+const FAQ = lazy(() => import("../FAQ"));
+const Testimonials = lazy(() => import("../Testimonials"));
+const InsurancePayment = lazy(() => import("../InsurancePayment"));
+const Privacy = lazy(() => import("../Privacy"));
+const Terms = lazy(() => import("../Terms"));
+const Cookies = lazy(() => import("../Cookies"));
+const Contact = lazy(() => import("../Contact"));
+const Appointment = lazy(() => import("../pages/appointments/Appointment"));
 
 const App = () => {
   console.log('App component initializing...');
@@ -214,22 +219,22 @@ const App = () => {
               >
                 <Routes>
                   {/* Public Routes */}
-                  <Route path="/" element={<Home />} />
-                  <Route path="/about" element={<About />} />
-                  <Route path="/features" element={<Features />} />
-                  <Route path="/services" element={<Services />} />
-                  <Route path="/books" element={<Books />} />
-                  <Route path="/blog" element={<Blog />} />
-                  <Route path="/blog/:slug" element={<BlogArticle />} />
-                  <Route path="/gallery" element={<Eyeware />} />
-                  <Route path="/faq" element={<FAQ />} />
-                  <Route path="/testimonials" element={<Testimonials />} />
-                  <Route path="/insurance-payment" element={<InsurancePayment />} />
-                  <Route path="/privacy" element={<Privacy />} />
-                  <Route path="/terms" element={<Terms />} />
-                  <Route path="/cookies" element={<Cookies />} />
-                  <Route path="/appointment" element={<Appointment />} />
-                  <Route path="/contact" element={<Contact />} />
+                  <Route path="/" element={<PublicPage><Home /></PublicPage>} />
+                  <Route path="/about" element={<PublicPage><About /></PublicPage>} />
+                  <Route path="/features" element={<PublicPage><Features /></PublicPage>} />
+                  <Route path="/services" element={<PublicPage><Services /></PublicPage>} />
+                  <Route path="/books" element={<PublicPage><Books /></PublicPage>} />
+                  <Route path="/blog" element={<PublicPage><Blog /></PublicPage>} />
+                  <Route path="/blog/:slug" element={<PublicPage><BlogArticle /></PublicPage>} />
+                  <Route path="/gallery" element={<PublicPage><Eyeware /></PublicPage>} />
+                  <Route path="/faq" element={<PublicPage><FAQ /></PublicPage>} />
+                  <Route path="/testimonials" element={<PublicPage><Testimonials /></PublicPage>} />
+                  <Route path="/insurance-payment" element={<PublicPage><InsurancePayment /></PublicPage>} />
+                  <Route path="/privacy" element={<PublicPage><Privacy /></PublicPage>} />
+                  <Route path="/terms" element={<PublicPage><Terms /></PublicPage>} />
+                  <Route path="/cookies" element={<PublicPage><Cookies /></PublicPage>} />
+                  <Route path="/appointment" element={<PublicPage><Appointment /></PublicPage>} />
+                  <Route path="/contact" element={<PublicPage><Contact /></PublicPage>} />
 
                   {/* Auth Routes */}
                   <Route path="/login" element={<AuthLayout />} />
@@ -251,8 +256,8 @@ const App = () => {
                   >
                     <React.Fragment>
                       <Route path="dashboard" element={<RoleBasedDashboard user={user} setSmsBalance={setSmsBalance} />} />
-                      <Route path="dashboard/sales-expenses" element={<SalesExpenses />} />
-                      <Route path="dashboard/patient-registration" element={<PatientRegistration />} />
+                      <Route path="dashboard/sales-expenses" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><SalesExpenses /></Suspense>} />
+                      <Route path="dashboard/patient-registration" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><PatientRegistration /></Suspense>} />
                       <Route path="reception/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><ReceptionRoutes /></Suspense>} />
                       <Route path="payment-center/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><PaymentCenterRoutes /></Suspense>} />
                       <Route path="consultation-room/*" element={<Suspense fallback={<SystemPreloader fullScreen={false} />}><ConsultationRoomRoutes /></Suspense>} />

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import notificationEvents from '../utils/notificationEvents';
 import { useNotificationRefresh } from '../hooks/useNotificationRefresh';
 
@@ -49,6 +49,9 @@ export const NotificationProvider = ({ children }) => {
     fetchNotifications(currentParams);
   });
 
+  // True once counts have been loaded for the signed-in user.
+  const loadedOnce = useRef(false);
+
   const fetchNotifications = useCallback(async (params = {}) => {
     try {
       console.log('NotificationContext: Starting to fetch notifications...');
@@ -92,6 +95,7 @@ export const NotificationProvider = ({ children }) => {
         };
         
         const mergedData = { ...defaultNotifications, ...serverData };
+        loadedOnce.current = true;
         setNotifications(mergedData);
         return mergedData;
       }
@@ -220,14 +224,23 @@ export const NotificationProvider = ({ children }) => {
 
     console.log('NotificationContext: Using polling fallback');
     
-    // Poll every 30 seconds
+    // Poll every 30 seconds, only while the tab is visible; refresh on return to the tab.
     const interval = setInterval(() => {
-      if (!loading) {
+      if (!loading && !document.hidden) {
         fetchNotifications({});
       }
     }, 30000);
+    const onVisible = () => {
+      if (!document.hidden) {
+        fetchNotifications({});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [fetchNotifications, loading]);
 
   // Listen to notification refresh events with improved debouncing and immediate response
@@ -255,13 +268,7 @@ export const NotificationProvider = ({ children }) => {
           refreshNotifications();
         }, 100); // Very short delay for immediate feel
 
-        // Follow-up refresh to ensure consistency
-        timeoutId = setTimeout(() => {
-          if (!loading) {
-            console.log('NotificationContext: Triggering follow-up notification refresh');
-            refreshNotifications();
-          }
-        }, 2000); // Follow-up after 2 seconds
+        // No follow-up fetch: the server clears its counts as soon as a record changes.
       } else {
         // If too soon since last fetch, queue it for later
         timeoutId = setTimeout(() => {
@@ -294,9 +301,9 @@ export const NotificationProvider = ({ children }) => {
     // Also check for token changes within the same tab
     const checkToken = () => {
       const token = localStorage.getItem('token');
-      // Only fetch if we have a token and notifications are empty or all zeros
-      // Also add a flag to prevent multiple simultaneous requests
-      if (token && (!notifications || Object.values(notifications).every(v => v === 0))) {
+      // Only fetch if we have a token and nothing was loaded yet. (A clinic with no one
+      // waiting has all counts at zero; that is not a reason to ask again every 10 seconds.)
+      if (token && !loadedOnce.current) {
         // Check if we're already loading to prevent duplicate requests
         if (!loading) {
           console.log('NotificationContext: Token found, fetching notifications...');

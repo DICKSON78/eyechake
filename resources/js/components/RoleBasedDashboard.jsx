@@ -1,23 +1,24 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
+import SystemPreloader from "./SystemPreloader";
 import { Navigate } from "react-router-dom";
 import { useNotificationContext } from "../contexts/NotificationContext";
 
 // Import all dashboard components
-import MainDashboard from "../pages/dashboard/Dashboard";
-import DirectorDashboard from "../pages/director/dashboard/Dashboard";
-import ReceptionDashboard from "../pages/reception/dashboard/Dashboard";
-import CashierDashboard from "../pages/payment-center/dashboard/Dashboard";
-import ConsultationRoomDashboard from "../pages/consultation-room/dashboard/Dashboard";
-import SalesTableDashboard from "../pages/sales-management/dashboard/Dashboard";
-import PharmacyDashboard from "../pages/medicine-center/dashboard/Dashboard";
-import WorkshopDashboard from "../pages/optician-center/dashboard/Dashboard";
-import StockManagementDashboard from "../pages/inventory-management/dashboard/Dashboard";
-import FinancialManagementDashboard from "../pages/financial-management/dashboard/Dashboard";
-import EmployeeManagementDashboard from "../pages/user-management/dashboard/Dashboard";
-import DispensingDashboard from "../pages/dispensing/dashboard/Dashboard";
-import ProcedureRoomDashboard from "../pages/procedure-room/dashboard/Dashboard";
-import OtherDispensingDashboard from "../pages/other-dispensing/dashboard/Dashboard";
-import SalesCenterDashboard from "../pages/sales-center/dashboard/Dashboard";
+const MainDashboard = lazy(() => import("../pages/dashboard/Dashboard"));
+const DirectorDashboard = lazy(() => import("../pages/director/dashboard/Dashboard"));
+const ReceptionDashboard = lazy(() => import("../pages/reception/dashboard/Dashboard"));
+const CashierDashboard = lazy(() => import("../pages/payment-center/dashboard/Dashboard"));
+const ConsultationRoomDashboard = lazy(() => import("../pages/consultation-room/dashboard/Dashboard"));
+const SalesTableDashboard = lazy(() => import("../pages/sales-management/dashboard/Dashboard"));
+const PharmacyDashboard = lazy(() => import("../pages/medicine-center/dashboard/Dashboard"));
+const WorkshopDashboard = lazy(() => import("../pages/optician-center/dashboard/Dashboard"));
+const StockManagementDashboard = lazy(() => import("../pages/inventory-management/dashboard/Dashboard"));
+const FinancialManagementDashboard = lazy(() => import("../pages/financial-management/dashboard/Dashboard"));
+const EmployeeManagementDashboard = lazy(() => import("../pages/user-management/dashboard/Dashboard"));
+const DispensingDashboard = lazy(() => import("../pages/dispensing/dashboard/Dashboard"));
+const ProcedureRoomDashboard = lazy(() => import("../pages/procedure-room/dashboard/Dashboard"));
+const OtherDispensingDashboard = lazy(() => import("../pages/other-dispensing/dashboard/Dashboard"));
+const SalesCenterDashboard = lazy(() => import("../pages/sales-center/dashboard/Dashboard"));
 
 const RoleBasedDashboard = ({ user, setSmsBalance }) => {
   const { notifications } = useNotificationContext();
@@ -94,7 +95,12 @@ const RoleBasedDashboard = ({ user, setSmsBalance }) => {
     }
   };
 
-  return getDashboardComponent();
+  // Each dashboard is loaded only when its role opens it.
+  return (
+    <Suspense fallback={<SystemPreloader fullScreen={false} />}>
+      {getDashboardComponent()}
+    </Suspense>
+  );
 };
 
 export default RoleBasedDashboard;

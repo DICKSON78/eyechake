@@ -41,25 +41,20 @@ class NotificationsController extends Controller
         
         // Simplified authentication check
         if (!$user) {
-            Log::info('NotificationsController: No authenticated user, returning defaults');
             return $this->sendResponse($this->getDefaultData(), Response::HTTP_OK, 'Success.');
         }
 
-        Log::info('NotificationsController: User authenticated', ['user_id' => $user->id, 'role' => $user->role]);
-
         $clinic_id = $user->is_admin ? ($request->clinic_id ?? null) : ($user->clinic_id ?? null);
 
-        // Simple cache check
-        $cacheKey = "notifications_user_{$user->id}_clinic_" . ($clinic_id ?? 'null');
+        // Shared by everyone in the clinic that is open; cleared when a patient record changes.
+        $cacheKey = \App\Support\NotificationCounts::key(\App\Support\ClinicContext::id() ?? $clinic_id);
         $cachedData = cache()->get($cacheKey);
 
-        if ($cachedData && !app()->environment('local')) {
+        if ($cachedData) {
             return $this->sendResponse($cachedData, Response::HTTP_OK, 'Success (cached).');
         }
 
         try {
-            Log::info('NotificationsController: Calculating notifications', ['clinic_id' => $clinic_id]);
-            
             $data = [
                 'patients_sent_to_cashier' => $this->getPatientsSentToCashierCount($clinic_id),
                 'credit_patients_approval' => $this->getCreditPatientsApprovalCount($clinic_id),
@@ -78,10 +73,7 @@ class NotificationsController extends Controller
                 'website_appointments' => $this->getWebsiteAppointmentsCount(),
             ];
 
-            Log::info('NotificationsController: Data calculated', $data);
-
-            // Cache for 5 seconds
-            cache()->put($cacheKey, $data, 5);
+            cache()->put($cacheKey, $data, \App\Support\NotificationCounts::TTL_SECONDS);
 
             return $this->sendResponse($data, Response::HTTP_OK, 'Success.');
         } catch (\Throwable $e) {
