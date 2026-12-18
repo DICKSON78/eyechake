@@ -24,7 +24,6 @@ import {
   BadgeRounded as JobTitlesIcon,
   BusinessCenterRounded as DirectorIcon,
   CheckCircleRounded as CheckCircleIcon,
-  ContactsRounded as ClinicDetailsIcon,
   ContactMailRounded as ContactIcon,
   DoneAllRounded as DoneIcon,
   EmailRounded as EmailIcon,
@@ -1428,22 +1427,10 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
           show: getMenuVisibility('SETTINGS'),
         },
         {
-          title: "Clinic Details",
-          icon: <ClinicDetailsIcon />,
-          to: "/settings/clinic-details",
-          show: canManageClinics(user),
-        },
-        {
           title: "System Preferences",
           icon: <SettingsIcon />,
           to: "/settings/preferences",
           show: getMenuVisibility('SETTINGS'),
-        },
-        {
-          title: "Clinics",
-          icon: <ClinicsIcon />,
-          to: "/settings/clinics",
-          show: canManageClinics(user),
         },
         {
           title: "Performance Targets",

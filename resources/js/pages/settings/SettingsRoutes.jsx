@@ -1,5 +1,5 @@
 import React from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 import ItemManagementRoutes from "./item-management/ItemManagementRoutes";
 import PaymentModes from "./payment-modes/PaymentModes";
@@ -9,9 +9,7 @@ import ExpenseCategories from "./expense-categories/ExpenseCategories";
 import Departments from "./departments/Departments";
 import JobTitles from "./job-titles/JobTitles";
 import Occupations from "./occupations/Occupations";
-import ClinicDetails from "./ClinicDetails";
 import Preferences from "./Preferences";
-import Clinics from "./clinics/Clinics";
 import { canManageClinics } from "../../helpers/activeClinic";
 import PerformanceTargets from "./performance-targets/PerformanceTargets";
 
@@ -50,9 +48,10 @@ const SettingsRoutes = () => {
         path="/occupations"
         element={<Occupations />}
       />
+      {/* Clinics are managed from Director > My Clinics; old links go there. */}
       <Route
         path="/clinic-details"
-        element={<ClinicDetails />}
+        element={<Navigate to={canManageClinics(window.user) ? "/director/clinics" : "/settings/preferences"} replace />}
       />
       <Route
         path="/preferences"
@@ -60,7 +59,7 @@ const SettingsRoutes = () => {
       />
       <Route
         path="/clinics"
-        element={canManageClinics(window.user) ? <Clinics /> : null}
+        element={<Navigate to={canManageClinics(window.user) ? "/director/clinics" : "/settings/preferences"} replace />}
       />
       <Route
         path="/performance-targets"

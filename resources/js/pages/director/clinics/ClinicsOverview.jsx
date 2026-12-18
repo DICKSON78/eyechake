@@ -3,8 +3,13 @@ import { useNavigate } from "react-router-dom";
 import {
   Button,
   Card,
+  CardActions,
   CardContent,
+  CardHeader,
+  Avatar,
+  Box,
   Chip,
+  Typography,
   Divider,
   Grid,
   IconButton,
@@ -13,6 +18,13 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import EditIcon from "@mui/icons-material/EditRounded";
+import ViewIcon from "@mui/icons-material/VisibilityRounded";
+import {
+  PhoneRounded as PhoneIcon,
+  EmailRounded as EmailIcon,
+  PlaceRounded as AddressIcon,
+  LocalHospitalRounded as ClinicIcon,
+} from "@mui/icons-material";
 import {
   AccountBalanceWalletRounded as NetProfitIcon,
   AttachMoneyRounded as RevenueIcon,
@@ -51,6 +63,97 @@ const figures = [
   { field: "employees", headerName: "Employees" },
   { field: "low_stock_items", headerName: "Low Stock Items" },
 ];
+
+// Contact details and the period's figures for one clinic.
+const ClinicView = ({ clinic, period, modal, onEdit, onOpen }) => {
+  const contacts = [
+    [<PhoneIcon fontSize="small" />, "Phone", clinic.phone],
+    [<EmailIcon fontSize="small" />, "Email", clinic.email],
+    [<AddressIcon fontSize="small" />, "Address", clinic.address],
+  ];
+  return (
+    <React.Fragment>
+      <CardContent>
+        <Stack direction="row" spacing={2} alignItems="center" mb={3}>
+          <Avatar sx={{ bgcolor: "primary.main", width: 56, height: 56 }}>
+            <ClinicIcon />
+          </Avatar>
+          <Box flexGrow={1}>
+            <Typography variant="h6" fontWeight={700}>
+              {clinic.name}
+            </Typography>
+            <Chip
+              size="small"
+              label={clinic.status}
+              color={clinic.status === "Active" ? "success" : "default"}
+              sx={{ mt: 0.5, fontWeight: 600 }}
+            />
+          </Box>
+        </Stack>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, md: 5 }}>
+            <Card variant="outlined" sx={{ height: "100%" }}>
+              <CardHeader title="Contact Details" />
+              <Divider />
+              <CardContent>
+                {contacts.map(([icon, label, value]) => (
+                  <Stack key={label} direction="row" spacing={1.5} alignItems="flex-start" mb={2}>
+                    <Box sx={{ color: "text.secondary", mt: 0.25 }}>{icon}</Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">
+                        {label}
+                      </Typography>
+                      <Typography variant="body2" fontWeight={600} sx={{ wordBreak: "break-word" }}>
+                        {value || "-"}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                ))}
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid size={{ xs: 12, md: 7 }}>
+            <Card variant="outlined" sx={{ height: "100%" }}>
+              <CardHeader title="Performance" subheader={period} />
+              <Divider />
+              <CardContent>
+                {figures.map(({ field, headerName }, index) => (
+                  <React.Fragment key={field}>
+                    {index ? <Divider /> : null}
+                    <Stack direction="row" justifyContent="space-between" py={0.75}>
+                      <Typography variant="body2" color="text.secondary">
+                        {headerName}
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        fontWeight={600}
+                        color={field === "net" && clinic.net < 0 ? "error.main" : "text.primary"}
+                      >
+                        {signedNumber(clinic[field] || 0)}
+                      </Typography>
+                    </Stack>
+                  </React.Fragment>
+                ))}
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+      </CardContent>
+      <CardActions>
+        <Box flexGrow={1} />
+        <Button variant="outlined" color="secondary" size="large" onClick={() => modal.close()}>
+          Close
+        </Button>
+        <Button variant="outlined" size="large" startIcon={<EditIcon />} onClick={onEdit}>
+          Edit
+        </Button>
+        <Button variant="contained" size="large" onClick={onOpen}>
+          Open Clinic
+        </Button>
+      </CardActions>
+    </React.Fragment>
+  );
+};
 
 const ClinicsOverview = () => {
   const addToast = useToast();
@@ -101,6 +204,24 @@ const ClinicsOverview = () => {
         modal={modalRef.current}
         fetchClinics={handleFetch}
       />
+    );
+
+  const periodLabel = [params.start_date, params.end_date]
+    .map((date) => (date ? new Date(date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : ""))
+    .filter(Boolean)
+    .join(" - ");
+
+  const openViewModal = (clinic) =>
+    modalRef.current.open(
+      "Clinic Details",
+      <ClinicView
+        clinic={clinic}
+        period={periodLabel}
+        modal={modalRef.current}
+        onEdit={() => openEditModal(clinic)}
+        onOpen={() => openClinic(clinic.id)}
+      />,
+      "md"
     );
 
   return (
@@ -240,6 +361,15 @@ const ClinicsOverview = () => {
                     >
                       Open
                     </Button>
+                    <Tooltip title="View">
+                      <IconButton
+                        size="small"
+                        aria-label={`View ${clinic.name}`}
+                        onClick={() => openViewModal(clinic)}
+                      >
+                        <ViewIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                     <Tooltip title="Edit">
                       <IconButton
                         size="small"

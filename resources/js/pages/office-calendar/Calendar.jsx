@@ -1,32 +1,54 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Box,
   Button,
   Card,
-  CardContent,
+  Checkbox,
   Chip,
+  Divider,
   Grid,
   IconButton,
-  Typography,
-  Tabs,
-  Tab,
-  Container,
+  Popover,
   Stack,
-  Paper,
-  alpha,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+  useMediaQuery,
 } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
 import {
   AddRounded as AddIcon,
-  ChevronLeftRounded as ChevronLeftIcon,
-  ChevronRightRounded as ChevronRightIcon,
-  TodayRounded as TodayIcon,
-  EventRounded as EventIcon,
-  CalendarTodayRounded as CalendarTodayIcon,
+  ChevronLeftRounded as PrevIcon,
+  ChevronRightRounded as NextIcon,
+  CloseRounded as CloseIcon,
+  EditRounded as EditIcon,
   PlaceRounded as PlaceIcon,
+  PhoneRounded as PhoneIcon,
+  NotesRounded as NotesIcon,
+  PersonRounded as PersonIcon,
+  RepeatRounded as RepeatIcon,
+  OpenInNewRounded as OpenIcon,
+  RefreshRounded as RefreshIcon,
 } from "@mui/icons-material";
-import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, isSameDay, addMonths, subMonths, addWeeks, subWeeks, addDays as addDaysFn, startOfDay, endOfDay } from "date-fns";
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  differenceInCalendarDays,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameDay,
+  isSameMonth,
+  isToday,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns";
 
-import Page, { Header as PageHeader } from "../../components/Page";
+import Page from "../../components/Page";
 import Modal from "../../components/Modal";
 import { useFetch, useToast } from "../../hooks";
 import { formatError } from "../../helpers";
@@ -34,770 +56,850 @@ import CreateEvent from "./CreateEvent";
 import EditEvent from "./EditEvent";
 import { canManageClinics } from "../../helpers/activeClinic";
 
+const WEEK = { weekStartsOn: 1 };
+const HOUR_HEIGHT = 48;
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+
+const SOURCES = [
+  { key: "event", label: "Office events", color: "#1976d2" },
+  { key: "appointment", label: "Website appointments", color: "#7b1fa2" },
+  { key: "return", label: "Patients to return", color: "#ef6c00" },
+];
+
+const REPEAT_LABEL = { daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year" };
+
+const parse = (value) => new Date(String(value).replace(" ", "T"));
+
+const canEditCalendar = () => {
+  const user = window.user || {};
+  const privileges = user.privileges || {};
+  const granted = (v) => v === true || v === 1 || v === "1" || v === "true" || v === "Yes" || v === "yes";
+  return granted(privileges.calendar_edit) || canManageClinics(user);
+};
+
+// Range of days the current view shows.
+const visibleRange = (view, date) => {
+  if (view === "month") {
+    return [startOfWeek(startOfMonth(date), WEEK), endOfWeek(endOfMonth(date), WEEK)];
+  }
+  if (view === "week") return [startOfWeek(date, WEEK), endOfWeek(date, WEEK)];
+  if (view === "day") return [startOfDay(date), startOfDay(date)];
+  return [startOfDay(date), addDays(startOfDay(date), 30)];
+};
+
+const daysBetween = (from, to) => {
+  const days = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+  return days;
+};
+
+const occursOn = (item, day) => {
+  const start = startOfDay(item._start);
+  const end = startOfDay(item._end);
+  return day >= start && day <= end;
+};
+
+const timeLabel = (date) => format(date, date.getMinutes() ? "h:mm a" : "h a");
+
+const whenText = (item) => {
+  if (item.all_day) {
+    const days = differenceInCalendarDays(item._end, item._start);
+    return days > 0
+      ? `${format(item._start, "EEE, d MMM")} - ${format(item._end, "EEE, d MMM yyyy")}`
+      : format(item._start, "EEEE, d MMMM yyyy");
+  }
+  if (isSameDay(item._start, item._end)) {
+    return `${format(item._start, "EEEE, d MMMM")} · ${timeLabel(item._start)} - ${timeLabel(item._end)}`;
+  }
+  return `${format(item._start, "d MMM, h:mm a")} - ${format(item._end, "d MMM yyyy, h:mm a")}`;
+};
+
+// Side-by-side columns for timed events that overlap on one day.
+const layoutDay = (items, day) => {
+  const dayStart = startOfDay(day).getTime();
+  const dayEnd = dayStart + 24 * 3600 * 1000;
+  const blocks = items
+    .map((item) => ({
+      item,
+      top: Math.max(item._start.getTime(), dayStart),
+      bottom: Math.min(Math.max(item._end.getTime(), item._start.getTime() + 30 * 60 * 1000), dayEnd),
+    }))
+    .sort((a, b) => a.top - b.top || b.bottom - a.bottom);
+
+  const result = [];
+  let cluster = [];
+  let clusterEnd = 0;
+  const flush = () => {
+    const columns = [];
+    cluster.forEach((block) => {
+      let col = columns.findIndex((end) => end <= block.top);
+      if (col === -1) {
+        col = columns.length;
+        columns.push(0);
+      }
+      columns[col] = block.bottom;
+      block.col = col;
+    });
+    cluster.forEach((block) => result.push({ ...block, cols: columns.length }));
+    cluster = [];
+  };
+  blocks.forEach((block) => {
+    if (cluster.length && block.top >= clusterEnd) flush();
+    cluster.push(block);
+    clusterEnd = Math.max(clusterEnd, block.bottom);
+  });
+  if (cluster.length) flush();
+
+  return result.map((block) => ({
+    ...block,
+    y: ((block.top - dayStart) / 3600000) * HOUR_HEIGHT,
+    h: Math.max(((block.bottom - block.top) / 3600000) * HOUR_HEIGHT, 20),
+  }));
+};
+
+const MiniMonth = ({ date, selected, onPick }) => {
+  const [month, setMonth] = useState(startOfMonth(date));
+  useEffect(() => setMonth(startOfMonth(date)), [date]);
+  const days = daysBetween(startOfWeek(month, WEEK), endOfWeek(endOfMonth(month), WEEK));
+  return (
+    <Box>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" mb={0.5}>
+        <Typography variant="body2" fontWeight={700} pl={1}>
+          {format(month, "MMMM yyyy")}
+        </Typography>
+        <Box>
+          <IconButton size="small" onClick={() => setMonth(addMonths(month, -1))}>
+            <PrevIcon fontSize="small" />
+          </IconButton>
+          <IconButton size="small" onClick={() => setMonth(addMonths(month, 1))}>
+            <NextIcon fontSize="small" />
+          </IconButton>
+        </Box>
+      </Stack>
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", textAlign: "center" }}>
+        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+          <Typography key={i} variant="caption" color="text.secondary" sx={{ py: 0.5 }}>
+            {d}
+          </Typography>
+        ))}
+        {days.map((day) => {
+          const today = isToday(day);
+          const picked = isSameDay(day, selected);
+          return (
+            <Box
+              key={day.toISOString()}
+              component="button"
+              type="button"
+              onClick={() => onPick(day)}
+              sx={{
+                border: 0,
+                cursor: "pointer",
+                width: 28,
+                height: 28,
+                mx: "auto",
+                my: 0.25,
+                borderRadius: "50%",
+                fontSize: 12,
+                fontFamily: "inherit",
+                fontWeight: today || picked ? 700 : 400,
+                color: today ? "primary.contrastText" : isSameMonth(day, month) ? "text.primary" : "text.disabled",
+                bgcolor: today ? "primary.main" : picked ? (t) => alpha(t.palette.primary.main, 0.15) : "transparent",
+                "&:hover": { bgcolor: today ? "primary.dark" : "action.hover" },
+              }}
+            >
+              {format(day, "d")}
+            </Box>
+          );
+        })}
+      </Box>
+    </Box>
+  );
+};
+
+const EventChip = ({ item, onClick, showTime = true }) => {
+  const timed = !item.all_day;
+  return (
+    <Box
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e, item);
+      }}
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 0.5,
+        px: 0.75,
+        py: "1px",
+        mb: "2px",
+        borderRadius: 1,
+        fontSize: 12,
+        lineHeight: "18px",
+        cursor: "pointer",
+        overflow: "hidden",
+        whiteSpace: "nowrap",
+        textOverflow: "ellipsis",
+        ...(timed
+          ? { color: "text.primary", "&:hover": { bgcolor: "action.hover" } }
+          : item.source === "return"
+          ? {
+              bgcolor: alpha(item.color, 0.12),
+              color: item.color,
+              borderLeft: `3px solid ${item.color}`,
+              "&:hover": { bgcolor: alpha(item.color, 0.2) },
+            }
+          : { bgcolor: item.color, color: "#fff", "&:hover": { filter: "brightness(0.92)" } }),
+      }}
+    >
+      {timed ? (
+        <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: item.color, flexShrink: 0 }} />
+      ) : null}
+      {timed && showTime ? (
+        <Box component="span" sx={{ color: "text.secondary", flexShrink: 0 }}>
+          {timeLabel(item._start).toLowerCase()}
+        </Box>
+      ) : null}
+      <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", fontWeight: timed ? 600 : 600 }}>
+        {item.title}
+      </Box>
+    </Box>
+  );
+};
+
 const Calendar = () => {
+  const theme = useTheme();
+  const navigate = useNavigate();
   const addToast = useToast();
   const modalRef = useRef();
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [view, setView] = useState("month"); // month, week, day
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedEvent, setSelectedEvent] = useState(null);
+  const scrollRef = useRef();
+  const small = useMediaQuery(theme.breakpoints.down("md"));
 
-  // Check if user has calendar edit privilege
-  const canEditCalendar = () => {
-    const user = window.user || {};
-    const privileges = user.privileges || {};
-    const isGranted = (v) => v === true || v === 1 || v === "1" || v === "true" || v === "Yes" || v === "yes";
-    return isGranted(privileges.calendar_edit) || canManageClinics(user);
-  };
+  const [date, setDate] = useState(new Date());
+  const [view, setView] = useState(small ? "agenda" : "month");
+  const [shown, setShown] = useState({ event: true, appointment: true, return: true });
+  const [popover, setPopover] = useState(null);
+  const [now, setNow] = useState(new Date());
+  const editable = canEditCalendar();
 
-  // Calculate date range based on view
-  const getDateRange = () => {
-    if (view === "month") {
-      return {
-        start_date: format(startOfMonth(currentDate), "yyyy-MM-dd"),
-        end_date: format(endOfMonth(currentDate), "yyyy-MM-dd"),
-      };
-    } else if (view === "week") {
-      const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday
-      const weekEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
-      return {
-        start_date: format(weekStart, "yyyy-MM-dd"),
-        end_date: format(weekEnd, "yyyy-MM-dd"),
-      };
-    } else {
-      // day view
-      return {
-        start_date: format(startOfDay(currentDate), "yyyy-MM-dd"),
-        end_date: format(endOfDay(currentDate), "yyyy-MM-dd"),
-      };
-    }
-  };
+  const [from, to] = visibleRange(view, date);
 
-  const dateRange = getDateRange();
-
-  const { data: events, loading, error, handleFetch } = useFetch(
-    "api/office-calendar",
-    dateRange,
+  const { data, loading, error, handleFetch } = useFetch(
+    "api/office-calendar/feed",
+    { start_date: format(from, "yyyy-MM-dd"), end_date: format(to, "yyyy-MM-dd") },
     true,
-    [],
-    (response) => {
-      const result = response?.data?.data;
-      return Array.isArray(result) ? result : [];
-    }
+    { items: [], sources: { event: true } },
+    (response) => response.data.data
   );
 
   useEffect(() => {
     document.title = `Office Calendar - ${window.APP_NAME}`;
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    handleFetch();
-  }, [currentDate, view]);
+    if (error) addToast({ message: formatError(error), severity: "error" });
+  }, [error]);
 
+  // Week and day views open at 7 am, like most of the working day.
   useEffect(() => {
-    if (error) {
-      addToast({ message: formatError(error), severity: "error" });
+    if ((view === "week" || view === "day") && scrollRef.current) {
+      scrollRef.current.scrollTop = HOUR_HEIGHT * 7 - 12;
     }
-  }, [error, addToast]);
+  }, [view]);
 
-  const navigateDate = (direction) => {
-    if (view === "month") {
-      setCurrentDate(direction === "next" ? addMonths(currentDate, 1) : subMonths(currentDate, 1));
-    } else if (view === "week") {
-      setCurrentDate(direction === "next" ? addWeeks(currentDate, 1) : subWeeks(currentDate, 1));
-    } else {
-      setCurrentDate(direction === "next" ? addDaysFn(currentDate, 1) : addDaysFn(currentDate, -1));
-    }
+  const sources = SOURCES.filter((s) => data?.sources?.[s.key]);
+
+  const items = useMemo(
+    () =>
+      (data?.items || [])
+        .filter((item) => shown[item.source] !== false)
+        .map((item) => ({ ...item, _start: parse(item.start), _end: parse(item.end) })),
+    [data, shown]
+  );
+
+  const itemsOn = (day) => items.filter((item) => occursOn(item, day));
+
+  const move = (step) => {
+    if (view === "month") setDate(addMonths(date, step));
+    else if (view === "week") setDate(addWeeks(date, step));
+    else if (view === "day") setDate(addDays(date, step));
+    else setDate(addDays(date, step * 30));
   };
 
-  const goToToday = () => {
-    setCurrentDate(new Date());
-  };
+  const title =
+    view === "month"
+      ? format(date, "MMMM yyyy")
+      : view === "day"
+      ? format(date, "EEEE, d MMMM yyyy")
+      : isSameMonth(from, to)
+      ? `${format(from, "d")} - ${format(to, "d MMMM yyyy")}`
+      : `${format(from, "d MMM")} - ${format(to, "d MMM yyyy")}`;
 
-  const handleDateClick = (date) => {
-    if (!canEditCalendar()) {
-      addToast({ message: "You don't have permission to create events", severity: "warning" });
-      return;
-    }
-    setSelectedDate(date);
-    openCreateEventModal(date);
-  };
-
-  const handleEventClick = (event) => {
-    if (!canEditCalendar()) {
-      addToast({ message: "You don't have permission to edit events", severity: "warning" });
-      return;
-    }
-    setSelectedEvent(event);
-    openEditEventModal(event);
-  };
-
-  const openCreateEventModal = (date = null) => {
-    const component = (
-      <CreateEvent
-        initialDate={date || selectedDate}
-        modal={modalRef.current}
-        fetchEvents={handleFetch}
-      />
+  const openCreate = (when) => {
+    if (!editable) return;
+    setPopover(null);
+    modalRef.current.open(
+      "Create Event",
+      <CreateEvent initialDate={when} modal={modalRef.current} fetchEvents={handleFetch} />,
+      "md"
     );
-    modalRef.current.open("Create Event", component, "md");
   };
 
-  const openEditEventModal = (event) => {
-    const component = (
-      <EditEvent
-        event={event}
-        modal={modalRef.current}
-        fetchEvents={handleFetch}
-      />
+  const openEdit = (item) => {
+    setPopover(null);
+    modalRef.current.open(
+      "Edit Event",
+      <EditEvent event={item.raw} modal={modalRef.current} fetchEvents={handleFetch} />,
+      "md"
     );
-    modalRef.current.open("Edit Event", component, "md");
   };
 
-  // Get events for each day
-  const getEventsForDay = (date) => {
-    if (!events || !Array.isArray(events)) return [];
-    return events.filter((event) => {
-      const eventStart = new Date(event.start_date);
-      const eventEnd = event.end_date ? new Date(event.end_date) : eventStart;
-      return (
-        isSameDay(eventStart, date) ||
-        isSameDay(eventEnd, date) ||
-        (eventStart <= date && eventEnd >= date)
-      );
-    });
+  const showItem = (e, item) => setPopover({ anchor: e.currentTarget, item });
+
+  const atNine = (day) => {
+    const d = startOfDay(day);
+    d.setHours(9);
+    return d;
   };
 
-  // Render Month View
-  const renderMonthView = () => {
-    const monthStart = startOfMonth(currentDate);
-    const monthEnd = endOfMonth(currentDate);
-    const startDate = startOfWeek(monthStart, { weekStartsOn: 1 });
-    const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 });
-
-    const days = [];
-    let day = startDate;
-
-    while (day <= endDate) {
-      days.push(day);
-      day = addDays(day, 1);
-    }
-
-    const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
+  /* ---------- Month ---------- */
+  const renderMonth = () => {
+    const days = daysBetween(from, to);
+    const weeks = days.length / 7;
     return (
-      <Box sx={{ width: "100%", mt: 2 }}>
-        {/* Weekday Headers */}
-        <Grid container spacing={0} sx={{ borderBottom: 2, borderColor: "divider", mb: 0 }}>
-          {weekDays.map((dayName) => (
-            <Grid
-              key={dayName}
-              size={{ xs: 12 / 7 }}
-              sx={{
-                p: { xs: 1, sm: 1.5 },
-                textAlign: "center",
-                bgcolor: alpha("#667eea", 0.08),
-                fontWeight: 700,
-                fontSize: { xs: "0.75rem", sm: "0.875rem" },
-                borderRight: { xs: "none", sm: "1px solid" },
-                borderColor: "divider",
-                "&:last-child": {
-                  borderRight: "none",
-                },
-              }}
+      <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", borderBottom: 1, borderColor: "divider" }}>
+          {days.slice(0, 7).map((day) => (
+            <Typography
+              key={day.toISOString()}
+              variant="caption"
+              fontWeight={700}
+              color="text.secondary"
+              sx={{ textAlign: "center", py: 1, textTransform: "uppercase", letterSpacing: 0.5 }}
             >
-              {dayName}
-            </Grid>
+              {format(day, "EEE")}
+            </Typography>
           ))}
-        </Grid>
-
-        {/* Calendar Days */}
-        <Grid container spacing={0}>
-          {days.map((day, idx) => {
-            const dayEvents = getEventsForDay(day);
-            const isCurrentMonth = isSameMonth(day, currentDate);
-            const isToday = isSameDay(day, new Date());
-            const isSelected = selectedDate && isSameDay(day, selectedDate);
-
+        </Box>
+        <Box
+          sx={{
+            flexGrow: 1,
+            display: "grid",
+            gridTemplateColumns: "repeat(7, 1fr)",
+            gridTemplateRows: `repeat(${weeks}, minmax(116px, 1fr))`,
+          }}
+        >
+          {days.map((day, index) => {
+            const list = itemsOn(day).sort((a, b) => Number(b.all_day) - Number(a.all_day) || a._start - b._start);
+            const visible = list.slice(0, 3);
+            const extra = list.length - visible.length;
+            const today = isToday(day);
             return (
-              <Grid
-                key={idx}
-                size={{ xs: 12 / 7 }}
+              <Box
+                key={day.toISOString()}
+                onClick={() => openCreate(atNine(day))}
                 sx={{
-                  minHeight: { xs: 80, sm: 100, md: 120 },
-                  p: { xs: 0.5, sm: 1 },
-                  borderRight: { xs: "none", sm: "1px solid" },
-                  borderBottom: "1px solid",
+                  borderRight: (index + 1) % 7 ? 1 : 0,
+                  borderBottom: index < days.length - 7 ? 1 : 0,
                   borderColor: "divider",
-                  bgcolor: isCurrentMonth ? "background.paper" : alpha("#000", 0.02),
-                  cursor: "pointer",
-                  position: "relative",
-                  transition: "all 0.2s ease",
-                  "&:hover": {
-                    bgcolor: isCurrentMonth ? alpha("#667eea", 0.05) : alpha("#667eea", 0.02),
-                    zIndex: 1,
-                  },
-                  "&:nth-of-type(7n)": {
-                    borderRight: "none",
-                  },
-                  ...(isToday && {
-                    bgcolor: alpha("#667eea", 0.1),
-                    "&::before": {
-                      content: '""',
-                      position: "absolute",
-                      top: 4,
-                      left: 4,
-                      right: 4,
-                      bottom: 4,
-                      border: `2px solid #667eea`,
-                      borderRadius: 1,
-                      pointerEvents: "none",
-                    },
-                  }),
-                  ...(isSelected && !isToday && {
-                    bgcolor: alpha("#667eea", 0.08),
-                  }),
-                  ...(canEditCalendar() ? {} : { cursor: "default" }),
+                  p: 0.5,
+                  minWidth: 0,
+                  cursor: editable ? "pointer" : "default",
+                  bgcolor: isSameMonth(day, date) ? "background.paper" : (t) => alpha(t.palette.text.primary, 0.02),
+                  "&:hover": editable ? { bgcolor: (t) => alpha(t.palette.primary.main, 0.03) } : {},
                 }}
-                onClick={canEditCalendar() ? () => handleDateClick(day) : undefined}
               >
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontWeight: isToday ? 700 : isCurrentMonth ? 600 : 400,
-                    color: isToday
-                      ? "#667eea"
-                      : isCurrentMonth
-                      ? "text.primary"
-                      : "text.disabled",
-                    fontSize: { xs: "0.75rem", sm: "0.875rem" },
-                    mb: 0.5,
-                  }}
-                >
-                  {format(day, "d")}
-                </Typography>
-                <Box
-                  sx={{
-                    maxHeight: { xs: 50, sm: 70, md: 90 },
-                    overflowY: "auto",
-                    "&::-webkit-scrollbar": {
-                      width: "4px",
-                    },
-                    "&::-webkit-scrollbar-thumb": {
-                      backgroundColor: alpha("#000", 0.2),
-                      borderRadius: 2,
-                    },
-                  }}
-                >
-                  {dayEvents.slice(0, 3).map((event) => (
-                    <Chip
-                      key={event.id}
-                      label={event.title}
-                      size="small"
-                      onClick={canEditCalendar() ? (e) => {
-                        e.stopPropagation();
-                        handleEventClick(event);
-                      } : undefined}
-                      sx={{
-                        width: "100%",
-                        mb: 0.5,
-                        fontSize: { xs: "0.65rem", sm: "0.7rem" },
-                        height: { xs: 18, sm: 22 },
-                        bgcolor: event.color || "#667eea",
-                        color: "white",
-                        cursor: canEditCalendar() ? "pointer" : "default",
-                        pointerEvents: canEditCalendar() ? "auto" : "none",
-                        "&:hover": {
-                          opacity: 0.9,
-                          transform: "scale(1.02)",
-                        },
-                      }}
-                    />
-                  ))}
-                  {dayEvents.length > 3 && (
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: "text.secondary",
-                        fontSize: { xs: "0.6rem", sm: "0.7rem" },
-                        display: "block",
-                        mt: 0.5,
-                      }}
-                    >
-                      +{dayEvents.length - 3} more
-                    </Typography>
-                  )}
+                <Box sx={{ textAlign: "center", mb: 0.5 }}>
+                  <Box
+                    component="span"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDate(day);
+                      setView("day");
+                    }}
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      minWidth: 26,
+                      height: 26,
+                      px: 0.5,
+                      borderRadius: 13,
+                      fontSize: 12,
+                      fontWeight: today ? 700 : 500,
+                      cursor: "pointer",
+                      color: today ? "primary.contrastText" : isSameMonth(day, date) ? "text.primary" : "text.disabled",
+                      bgcolor: today ? "primary.main" : "transparent",
+                      "&:hover": { bgcolor: today ? "primary.dark" : "action.hover" },
+                    }}
+                  >
+                    {day.getDate() === 1 ? format(day, "d MMM") : format(day, "d")}
+                  </Box>
                 </Box>
-              </Grid>
+                {visible.map((item) => (
+                  <EventChip key={item.key} item={item} onClick={showItem} />
+                ))}
+                {extra > 0 ? (
+                  <Typography
+                    variant="caption"
+                    fontWeight={600}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDate(day);
+                      setView("day");
+                    }}
+                    sx={{ display: "block", px: 0.75, cursor: "pointer", color: "text.secondary", "&:hover": { color: "text.primary" } }}
+                  >
+                    {extra} more
+                  </Typography>
+                ) : null}
+              </Box>
             );
           })}
-        </Grid>
+        </Box>
       </Box>
     );
   };
 
-  // Render Week View
-  const renderWeekView = () => {
-    const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
-    const weekDays = [];
-    for (let i = 0; i < 7; i++) {
-      weekDays.push(addDays(weekStart, i));
-    }
-
-    const hours = Array.from({ length: 24 }, (_, i) => i);
-
+  /* ---------- Week & Day ---------- */
+  const renderTimeGrid = () => {
+    const days = daysBetween(from, to);
+    const cols = `56px repeat(${days.length}, 1fr)`;
+    const nowTop = (now.getHours() + now.getMinutes() / 60) * HOUR_HEIGHT;
     return (
-      <Box sx={{ width: "100%", mt: 2, overflowX: "auto" }}>
-        <Grid container spacing={0} sx={{ border: "1px solid", borderColor: "divider" }}>
-          <Grid size={{ xs: 12, sm: 1 }} sx={{ borderRight: { sm: "1px solid" }, borderColor: "divider" }}>
-            <Box
-              sx={{
-                p: 1.5,
-                textAlign: "center",
-                bgcolor: alpha("#667eea", 0.08),
-                fontWeight: 700,
-                borderBottom: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              Time
-            </Box>
-            {hours.map((hour) => (
-              <Box
-                key={hour}
-                sx={{
-                  borderBottom: "1px solid",
-                  borderColor: "divider",
-                  p: 1,
-                  minHeight: 60,
-                  textAlign: "center",
-                  fontSize: "0.75rem",
-                  color: "text.secondary",
-                }}
-              >
-                {hour}:00
-              </Box>
-            ))}
-          </Grid>
-          {weekDays.map((day, dayIdx) => {
-            const dayEvents = getEventsForDay(day).filter((event) => {
-              const eventStart = new Date(event.start_date);
-              return isSameDay(eventStart, day);
-            });
-            const isToday = isSameDay(day, new Date());
-
+      <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        {/* Day headings and all-day events */}
+        <Box sx={{ display: "grid", gridTemplateColumns: cols, borderBottom: 1, borderColor: "divider", pr: "8px" }}>
+          <Box />
+          {days.map((day) => {
+            const today = isToday(day);
+            const allDay = itemsOn(day).filter((item) => item.all_day);
             return (
-              <Grid
-                key={dayIdx}
-                size={{ xs: 12, sm: 11 / 7 }}
-                sx={{ borderRight: { sm: "1px solid" }, borderColor: "divider" }}
-              >
-                <Box
-                  sx={{
-                    p: 1.5,
-                    textAlign: "center",
-                    bgcolor: isToday ? alpha("#667eea", 0.15) : alpha("#667eea", 0.08),
-                    fontWeight: 700,
-                    borderBottom: "1px solid",
-                    borderColor: "divider",
-                    cursor: canEditCalendar() ? "pointer" : "default",
-                    transition: "background-color 0.2s",
-                    "&:hover": {
-                      bgcolor: isToday ? alpha("#667eea", 0.2) : alpha("#667eea", 0.12),
-                    },
-                  }}
-                  onClick={canEditCalendar() ? () => handleDateClick(day) : undefined}
-                >
-                  <Typography variant="body2" sx={{ fontSize: "0.75rem", color: "text.secondary" }}>
+              <Box key={day.toISOString()} sx={{ borderLeft: 1, borderColor: "divider", px: 0.5, pb: 0.5, minWidth: 0 }}>
+                <Box sx={{ textAlign: "center", py: 1 }}>
+                  <Typography
+                    variant="caption"
+                    fontWeight={700}
+                    sx={{ textTransform: "uppercase", color: today ? "primary.main" : "text.secondary" }}
+                  >
                     {format(day, "EEE")}
                   </Typography>
-                  <Typography
-                    variant="h6"
+                  <Box
+                    onClick={() => {
+                      setDate(day);
+                      setView("day");
+                    }}
                     sx={{
-                      color: isToday ? "#667eea" : "text.primary",
-                      fontWeight: isToday ? 700 : 600,
+                      mx: "auto",
+                      width: 40,
+                      height: 40,
+                      borderRadius: "50%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 20,
+                      cursor: "pointer",
+                      color: today ? "primary.contrastText" : "text.primary",
+                      bgcolor: today ? "primary.main" : "transparent",
+                      "&:hover": { bgcolor: today ? "primary.dark" : "action.hover" },
                     }}
                   >
                     {format(day, "d")}
-                  </Typography>
+                  </Box>
                 </Box>
-                <Box sx={{ position: "relative", minHeight: 1440 }}>
-                  {hours.map((hour) => (
-                    <Box
-                      key={hour}
-                      sx={{
-                        borderBottom: "1px solid",
-                        borderColor: "divider",
-                        minHeight: 60,
-                        p: 0.5,
-                        cursor: "pointer",
-                        transition: "background-color 0.2s",
-                        "&:hover": {
-                          bgcolor: alpha("#667eea", 0.05),
-                        },
-                        ...(canEditCalendar() ? {} : { cursor: "default" }),
-                      }}
-                      onClick={canEditCalendar() ? () => {
-                        const date = new Date(day);
-                        date.setHours(hour, 0, 0, 0);
-                        handleDateClick(date);
-                      } : undefined}
-                    />
-                  ))}
-                  {dayEvents.map((event) => {
-                    const eventStart = new Date(event.start_date);
-                    const eventEnd = event.end_date ? new Date(event.end_date) : addDays(eventStart, 1);
-                    const startHour = eventStart.getHours();
-                    const startMinute = eventStart.getMinutes();
-                    const duration = (eventEnd - eventStart) / (1000 * 60);
-                    const top = startHour * 60 + startMinute;
-                    const height = Math.max(duration, 30);
-
-                    return (
-                      <Box
-                        key={event.id}
-                        onClick={canEditCalendar() ? (e) => {
-                          e.stopPropagation();
-                          handleEventClick(event);
-                        } : undefined}
-                        sx={{
-                          position: "absolute",
-                          top: `${top}px`,
-                          left: 4,
-                          right: 4,
-                          height: `${height}px`,
-                          bgcolor: event.color || "#667eea",
-                          color: "white",
-                          p: 0.5,
-                          borderRadius: 1,
-                          fontSize: "0.75rem",
-                          cursor: canEditCalendar() ? "pointer" : "default",
-                          overflow: "hidden",
-                          boxShadow: 1,
-                          transition: "all 0.2s",
-                          "&:hover": {
-                            opacity: 0.9,
-                            transform: "scale(1.02)",
-                            zIndex: 10,
-                            boxShadow: 2,
-                          },
-                        }}
-                      >
-                        <Typography variant="caption" fontWeight="bold" display="block">
-                          {event.title}
-                        </Typography>
-                        {event.location && (
-                          <Typography variant="caption" sx={{ opacity: 0.9, display: "flex", alignItems: "center", gap: 0.5 }}>
-                            <PlaceIcon sx={{ fontSize: 14 }} /> {event.location}
-                          </Typography>
-                        )}
-                      </Box>
-                    );
-                  })}
-                </Box>
-              </Grid>
+                {allDay.map((item) => (
+                  <EventChip key={item.key} item={item} onClick={showItem} />
+                ))}
+              </Box>
             );
           })}
-        </Grid>
-      </Box>
-    );
-  };
+        </Box>
 
-  // Render Day View
-  const renderDayView = () => {
-    const hours = Array.from({ length: 24 }, (_, i) => i);
-    const dayEvents =
-      events?.filter((event) => {
-        const eventStart = new Date(event.start_date);
-        return isSameDay(eventStart, currentDate);
-      }) || [];
-
-    return (
-      <Box sx={{ width: "100%", mt: 2 }}>
-        <Card
-          sx={{
-            mb: 3,
-            background: `linear-gradient(135deg, ${alpha("#667eea", 0.1)} 0%, ${alpha("#764ba2", 0.1)} 100%)`,
-            border: `1px solid ${alpha("#667eea", 0.2)}`,
-          }}
-        >
-          <CardContent sx={{ textAlign: "center", py: 3 }}>
-            <Typography variant="h5" sx={{ fontWeight: 700, color: "#667eea" }}>
-              {format(currentDate, "EEEE, MMMM d, yyyy")}
-            </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
-              {dayEvents.length} {dayEvents.length === 1 ? "event" : "events"} scheduled
-            </Typography>
-          </CardContent>
-        </Card>
-
-        <Grid container spacing={0} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
-          <Grid size={{ xs: 12, sm: 2 }} sx={{ borderRight: { sm: "1px solid" }, borderColor: "divider" }}>
-            <Box
-              sx={{
-                p: 1.5,
-                textAlign: "center",
-                bgcolor: alpha("#667eea", 0.08),
-                fontWeight: 700,
-                borderBottom: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              Time
-            </Box>
-            {hours.map((hour) => (
-              <Box
-                key={hour}
-                sx={{
-                  borderBottom: "1px solid",
-                  borderColor: "divider",
-                  p: 1.5,
-                  minHeight: 80,
-                  textAlign: "center",
-                  fontSize: "0.875rem",
-                  color: "text.secondary",
-                }}
-              >
-                {hour}:00
-              </Box>
-            ))}
-          </Grid>
-          <Grid size={{ xs: 12, sm: 10 }}>
-            <Box sx={{ position: "relative", minHeight: 1920 }}>
-              {hours.map((hour) => (
-                <Box
-                  key={hour}
-                  sx={{
-                    borderBottom: "1px solid",
-                    borderColor: "divider",
-                    minHeight: 80,
-                    p: 1,
-                    cursor: "pointer",
-                    transition: "background-color 0.2s",
-                    "&:hover": {
-                      bgcolor: alpha("#667eea", 0.05),
-                    },
-                    ...(canEditCalendar() ? {} : { cursor: "default" }),
-                  }}
-                  onClick={canEditCalendar() ? () => {
-                    const date = new Date(currentDate);
-                    date.setHours(hour, 0, 0, 0);
-                    handleDateClick(date);
-                  } : undefined}
-                />
-              ))}
-              {dayEvents.map((event) => {
-                const eventStart = new Date(event.start_date);
-                const eventEnd = event.end_date ? new Date(event.end_date) : addDays(eventStart, 1);
-                const startHour = eventStart.getHours();
-                const startMinute = eventStart.getMinutes();
-                const duration = (eventEnd - eventStart) / (1000 * 60);
-                const top = startHour * 80 + (startMinute / 60) * 80;
-                const height = Math.max(duration / 60 * 80, 60);
-
-                return (
-                  <Box
-                    key={event.id}
-                    onClick={canEditCalendar() ? (e) => {
-                      e.stopPropagation();
-                      handleEventClick(event);
-                    } : undefined}
-                    sx={{
-                      position: "absolute",
-                      top: `${top}px`,
-                      left: 8,
-                      right: 8,
-                      height: `${height}px`,
-                      bgcolor: event.color || "#667eea",
-                      color: "white",
-                      p: 1.5,
-                      borderRadius: 1.5,
-                      cursor: canEditCalendar() ? "pointer" : "default",
-                      overflow: "hidden",
-                      boxShadow: 2,
-                      transition: "all 0.2s",
-                      "&:hover": {
-                        opacity: 0.95,
-                        transform: "translateY(-2px)",
-                        zIndex: 10,
-                        boxShadow: 4,
-                      },
-                    }}
-                  >
-                    <Typography variant="subtitle2" fontWeight="bold">
-                      {event.title}
+        {/* Hours */}
+        <Box ref={scrollRef} sx={{ flexGrow: 1, overflowY: "scroll", position: "relative" }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: cols, position: "relative" }}>
+            <Box>
+              {HOURS.map((hour) => (
+                <Box key={hour} sx={{ height: HOUR_HEIGHT, position: "relative" }}>
+                  {hour ? (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ position: "absolute", top: -9, right: 8, fontSize: 10 }}
+                    >
+                      {format(new Date(2000, 0, 1, hour), "h a")}
                     </Typography>
-                    {event.location && (
-                      <Typography variant="caption" sx={{ mt: 0.5, opacity: 0.9, display: "flex", alignItems: "center", gap: 0.5 }}>
-                        <PlaceIcon sx={{ fontSize: 14 }} /> {event.location}
-                      </Typography>
-                    )}
-                    {event.description && (
-                      <Typography variant="caption" display="block" sx={{ mt: 0.5, opacity: 0.85 }}>
-                        {event.description.substring(0, 60)}
-                        {event.description.length > 60 ? "..." : ""}
-                      </Typography>
-                    )}
-                  </Box>
-                );
-              })}
+                  ) : null}
+                </Box>
+              ))}
             </Box>
-          </Grid>
-        </Grid>
-      </Box>
-    );
-  };
-
-  return (
-    <Page
-      title="Office Calendar"
-      breadcrumbs={[
-        { title: "Home" },
-        { title: "Office Calendar" },
-      ]}
-      sx={{
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 3 }, height: "100%", display: "flex", flexDirection: "column" }}>
-        {/* Calendar Header Controls */}
-        <Card
-          elevation={0}
-          sx={{
-            mb: { xs: 2, sm: 3 },
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: 2,
-            background: `linear-gradient(135deg, ${alpha("#667eea", 0.05)} 0%, ${alpha("#764ba2", 0.05)} 100%)`,
-          }}
-        >
-          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <Grid container spacing={{ xs: 2, sm: 3 }} alignItems="center">
-              {/* Left Side - Navigation */}
-              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                  <IconButton
-                    onClick={() => navigateDate("prev")}
-                    sx={{
-                      border: "1px solid",
-                      borderColor: "divider",
-                      "&:hover": { bgcolor: alpha("#667eea", 0.1), borderColor: "#667eea" },
-                    }}
-                  >
-                    <ChevronLeftIcon />
-                  </IconButton>
-                  <Button
-                    variant="outlined"
-                    startIcon={<TodayIcon />}
-                    onClick={goToToday}
-                    sx={{
-                      borderColor: "divider",
-                      "&:hover": {
-                        borderColor: "#667eea",
-                        bgcolor: alpha("#667eea", 0.05),
-                      },
-                    }}
-                  >
-                    Today
-                  </Button>
-                  <IconButton
-                    onClick={() => navigateDate("next")}
-                    sx={{
-                      border: "1px solid",
-                      borderColor: "divider",
-                      "&:hover": { bgcolor: alpha("#667eea", 0.1), borderColor: "#667eea" },
-                    }}
-                  >
-                    <ChevronRightIcon />
-                  </IconButton>
-                  <Typography
-                    variant="h6"
-                    sx={{
-                      ml: { xs: 0, sm: 2 },
-                      mt: { xs: 1, sm: 0 },
-                      fontWeight: 700,
-                      fontSize: { xs: "1rem", sm: "1.25rem" },
-                      color: "text.primary",
-                      width: { xs: "100%", sm: "auto" },
-                    }}
-                  >
-                    {view === "month"
-                      ? format(currentDate, "MMMM yyyy")
-                      : view === "week"
-                      ? `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), "MMM d")} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), "MMM d, yyyy")}`
-                      : format(currentDate, "EEEE, MMMM d, yyyy")}
-                  </Typography>
-                </Stack>
-              </Grid>
-
-              {/* Right Side - View Toggle & New Event */}
-              <Grid size={{ xs: 12, sm: 6, md: 8 }}>
-                <Stack
-                  direction={{ xs: "column", sm: "row" }}
-                  spacing={2}
-                  alignItems={{ xs: "stretch", sm: "center" }}
-                  justifyContent="flex-end"
-                >
-                  <Tabs
-                    value={view}
-                    onChange={(e, newValue) => setView(newValue)}
-                  >
-                    <Tab label="Month" value="month" />
-                    <Tab label="Week" value="week" />
-                    <Tab label="Day" value="day" />
-                  </Tabs>
-                  {canEditCalendar() && (
-                    <Button
-                      variant="contained"
-                      startIcon={<AddIcon />}
-                      onClick={() => openCreateEventModal()}
+            {days.map((day) => {
+              const timed = itemsOn(day).filter((item) => !item.all_day);
+              return (
+                <Box key={day.toISOString()} sx={{ position: "relative", borderLeft: 1, borderColor: "divider" }}>
+                  {HOURS.map((hour) => (
+                    <Box
+                      key={hour}
+                      onClick={() => {
+                        const when = startOfDay(day);
+                        when.setHours(hour);
+                        openCreate(when);
+                      }}
                       sx={{
-                        bgcolor: "#667eea",
-                        "&:hover": { bgcolor: "#5568d3" },
-                        width: { xs: "100%", sm: "auto" },
-                        whiteSpace: "nowrap",
+                        height: HOUR_HEIGHT,
+                        borderBottom: 1,
+                        borderColor: "divider",
+                        cursor: editable ? "pointer" : "default",
+                        "&:hover": editable ? { bgcolor: (t) => alpha(t.palette.primary.main, 0.04) } : {},
+                      }}
+                    />
+                  ))}
+                  {layoutDay(timed, day).map(({ item, y, h, col, cols: count }) => (
+                    <Box
+                      key={item.key}
+                      onClick={(e) => showItem(e, item)}
+                      sx={{
+                        position: "absolute",
+                        top: y + 1,
+                        height: h - 2,
+                        left: `calc(${(col / count) * 100}% + 2px)`,
+                        width: `calc(${100 / count}% - 4px)`,
+                        bgcolor: item.color,
+                        color: "#fff",
+                        borderRadius: 1,
+                        px: 0.75,
+                        py: 0.25,
+                        overflow: "hidden",
+                        cursor: "pointer",
+                        boxShadow: `0 0 0 1px ${theme.palette.background.paper}`,
+                        "&:hover": { filter: "brightness(0.92)", zIndex: 2 },
                       }}
                     >
-                      New Event
-                    </Button>
-                  )}
-                </Stack>
-              </Grid>
-            </Grid>
-          </CardContent>
-        </Card>
+                      <Typography sx={{ fontSize: 12, fontWeight: 700, lineHeight: 1.3 }} noWrap>
+                        {item.title}
+                      </Typography>
+                      {h > 32 ? (
+                        <Typography sx={{ fontSize: 11, opacity: 0.9, lineHeight: 1.3 }} noWrap>
+                          {timeLabel(item._start)} - {timeLabel(item._end)}
+                          {item.location ? `, ${item.location}` : ""}
+                        </Typography>
+                      ) : null}
+                    </Box>
+                  ))}
+                  {isToday(day) ? (
+                    <Box sx={{ position: "absolute", left: 0, right: 0, top: nowTop, zIndex: 3, pointerEvents: "none" }}>
+                      <Box sx={{ height: 2, bgcolor: "error.main" }} />
+                      <Box
+                        sx={{ position: "absolute", left: -6, top: -5, width: 12, height: 12, borderRadius: "50%", bgcolor: "error.main" }}
+                      />
+                    </Box>
+                  ) : null}
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
+      </Box>
+    );
+  };
 
-        {/* Calendar Content */}
-        <Box
-          sx={{
-            flex: 1,
-            overflow: "auto",
-            bgcolor: "background.paper",
-            borderRadius: 2,
-            border: "1px solid",
-            borderColor: "divider",
-            p: { xs: 1, sm: 2, md: 3 },
-            boxShadow: 1,
-            minHeight: 0,
-          }}
-        >
-          {loading ? (
-            <Box sx={{ textAlign: "center", py: 8 }}>
-              <Typography variant="body1" color="text.secondary">
-                Loading calendar...
+  /* ---------- Agenda ---------- */
+  const renderAgenda = () => {
+    const days = daysBetween(from, to).filter((day) => itemsOn(day).length);
+    if (!days.length) {
+      return (
+        <Box sx={{ p: 6, textAlign: "center" }}>
+          <Typography color="text.secondary">
+            Nothing scheduled from {format(from, "d MMM")} to {format(to, "d MMM yyyy")}.
+          </Typography>
+        </Box>
+      );
+    }
+    return (
+      <Box sx={{ overflowY: "auto", height: "100%" }}>
+        {days.map((day) => (
+          <Stack
+            key={day.toISOString()}
+            direction="row"
+            spacing={2}
+            sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}
+          >
+            <Box sx={{ width: 72, flexShrink: 0, textAlign: "center" }}>
+              <Typography variant="h5" fontWeight={700} color={isToday(day) ? "primary.main" : "text.primary"}>
+                {format(day, "d")}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ textTransform: "uppercase" }}>
+                {format(day, "MMM, EEE")}
               </Typography>
             </Box>
-          ) : (
-            <>
-              {view === "month" && renderMonthView()}
-              {view === "week" && renderWeekView()}
-              {view === "day" && renderDayView()}
-            </>
-          )}
-        </Box>
-      </Container>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              {itemsOn(day)
+                .sort((a, b) => Number(b.all_day) - Number(a.all_day) || a._start - b._start)
+                .map((item) => (
+                  <Stack
+                    key={item.key}
+                    direction="row"
+                    spacing={1.5}
+                    alignItems="center"
+                    onClick={(e) => showItem(e, item)}
+                    sx={{ py: 0.75, px: 1, borderRadius: 1, cursor: "pointer", "&:hover": { bgcolor: "action.hover" } }}
+                  >
+                    <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: item.color, flexShrink: 0 }} />
+                    <Typography variant="body2" color="text.secondary" sx={{ width: 130, flexShrink: 0 }}>
+                      {item.all_day ? "All day" : `${timeLabel(item._start)} - ${timeLabel(item._end)}`}
+                    </Typography>
+                    <Typography variant="body2" fontWeight={600} noWrap>
+                      {item.title}
+                    </Typography>
+                    {item.location ? (
+                      <Typography variant="body2" color="text.secondary" noWrap>
+                        · {item.location}
+                      </Typography>
+                    ) : null}
+                  </Stack>
+                ))}
+            </Box>
+          </Stack>
+        ))}
+      </Box>
+    );
+  };
+
+  const upcoming = items
+    .filter((item) => item.source !== "return" && item._end >= now)
+    .slice(0, 5);
+
+  const selected = popover?.item;
+
+  return (
+    <Page breadcrumbs={[{ title: "Home" }, { title: "Office Calendar" }]}>
+      <Card sx={{ overflow: "hidden" }}>
+        {/* Toolbar */}
+        <Stack
+          direction="row"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={1.5}
+          sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}
+        >
+          <Button variant="outlined" onClick={() => setDate(new Date())}>
+            Today
+          </Button>
+          <Box>
+            <Tooltip title="Previous">
+              <IconButton onClick={() => move(-1)}>
+                <PrevIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Next">
+              <IconButton onClick={() => move(1)}>
+                <NextIcon />
+              </IconButton>
+            </Tooltip>
+          </Box>
+          <Typography variant="h6" fontWeight={700} sx={{ flexGrow: 1, minWidth: 180 }}>
+            {title}
+          </Typography>
+          <Tooltip title="Refresh">
+            <span>
+              <IconButton onClick={handleFetch} disabled={loading}>
+                <RefreshIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={view}
+            onChange={(e, value) => value && setView(value)}
+            sx={{ "& .MuiToggleButton-root": { px: 1.75, textTransform: "none", fontWeight: 600 } }}
+          >
+            <ToggleButton value="day">Day</ToggleButton>
+            <ToggleButton value="week">Week</ToggleButton>
+            <ToggleButton value="month">Month</ToggleButton>
+            <ToggleButton value="agenda">Agenda</ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
+
+        <Grid container>
+          {/* Side panel */}
+          <Grid
+            size={{ xs: 12, md: 3, lg: 2.5 }}
+            sx={{ borderRight: { md: 1 }, borderColor: { md: "divider" }, p: 2, display: { xs: "none", md: "block" } }}
+          >
+            {editable ? (
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={<AddIcon />}
+                onClick={() => openCreate(atNine(date))}
+                sx={{ mb: 2.5, borderRadius: 4, px: 3 }}
+              >
+                Create
+              </Button>
+            ) : null}
+            <MiniMonth
+              date={date}
+              selected={date}
+              onPick={(day) => {
+                setDate(day);
+                if (view === "agenda") setView("day");
+              }}
+            />
+            <Divider sx={{ my: 2 }} />
+            <Typography variant="body2" fontWeight={700} mb={0.5}>
+              Calendars
+            </Typography>
+            {sources.map((source) => (
+              <Stack key={source.key} direction="row" alignItems="center">
+                <Checkbox
+                  size="small"
+                  checked={shown[source.key] !== false}
+                  onChange={(e) => setShown({ ...shown, [source.key]: e.target.checked })}
+                  sx={{ color: source.color, "&.Mui-checked": { color: source.color } }}
+                />
+                <Typography variant="body2">{source.label}</Typography>
+              </Stack>
+            ))}
+            <Divider sx={{ my: 2 }} />
+            <Typography variant="body2" fontWeight={700} mb={1}>
+              Coming up
+            </Typography>
+            {upcoming.length ? (
+              upcoming.map((item) => (
+                <Stack
+                  key={item.key}
+                  direction="row"
+                  spacing={1}
+                  onClick={(e) => showItem(e, item)}
+                  sx={{ py: 0.75, cursor: "pointer", borderRadius: 1, "&:hover": { bgcolor: "action.hover" } }}
+                >
+                  <Box sx={{ width: 4, borderRadius: 2, bgcolor: item.color, flexShrink: 0 }} />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" fontWeight={600} noWrap>
+                      {item.title}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {format(item._start, "EEE d MMM")}
+                      {item.all_day ? "" : ` · ${timeLabel(item._start)}`}
+                    </Typography>
+                  </Box>
+                </Stack>
+              ))
+            ) : (
+              <Typography variant="caption" color="text.secondary">
+                Nothing in this view.
+              </Typography>
+            )}
+          </Grid>
+
+          {/* Calendar body */}
+          <Grid size={{ xs: 12, md: 9, lg: 9.5 }} sx={{ height: { xs: "auto", md: "calc(100vh - 230px)" }, minHeight: 560 }}>
+            {loading ? (
+              <Box sx={{ height: 3, bgcolor: (t) => alpha(t.palette.primary.main, 0.3) }} />
+            ) : null}
+            {view === "month" ? renderMonth() : view === "agenda" ? renderAgenda() : renderTimeGrid()}
+          </Grid>
+        </Grid>
+      </Card>
+
+      {editable && small ? (
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={() => openCreate(atNine(date))}
+          sx={{ position: "fixed", right: 24, bottom: 24, borderRadius: 6, px: 3, py: 1.5, zIndex: 10 }}
+        >
+          Create
+        </Button>
+      ) : null}
+
+      {/* Event details, like the card that opens on an event in Google Calendar */}
+      <Popover
+        open={!!popover}
+        anchorEl={popover?.anchor}
+        onClose={() => setPopover(null)}
+        anchorOrigin={{ vertical: "center", horizontal: "right" }}
+        transformOrigin={{ vertical: "center", horizontal: "left" }}
+        slotProps={{ paper: { sx: { width: 380, maxWidth: "92vw", borderRadius: 2, boxShadow: 8 } } }}
+      >
+        {selected ? (
+          <Box sx={{ p: 2 }}>
+            <Stack direction="row" justifyContent="flex-end" spacing={0.5} mb={1}>
+              {selected.source === "event" && editable ? (
+                <Tooltip title="Edit event">
+                  <IconButton size="small" onClick={() => openEdit(selected)}>
+                    <EditIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              ) : null}
+              {selected.source !== "event" ? (
+                <Tooltip title="Open list">
+                  <IconButton
+                    size="small"
+                    onClick={() =>
+                      navigate(
+                        selected.source === "appointment"
+                          ? "/external-links/website-appointments"
+                          : "/reception/to-return/patients"
+                      )
+                    }
+                  >
+                    <OpenIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              ) : null}
+              <IconButton size="small" onClick={() => setPopover(null)}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Stack>
+            <Stack direction="row" spacing={1.5} alignItems="flex-start">
+              <Box sx={{ width: 14, height: 14, borderRadius: 1, bgcolor: selected.color, mt: 0.75, flexShrink: 0 }} />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="h6" fontWeight={700} sx={{ lineHeight: 1.3, wordBreak: "break-word" }}>
+                  {selected.title}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {whenText(selected)}
+                </Typography>
+                <Stack direction="row" spacing={0.5} mt={1} flexWrap="wrap">
+                  <Chip size="small" label={selected.event_type || SOURCES.find((s) => s.key === selected.source)?.label} />
+                  {selected.status ? <Chip size="small" variant="outlined" label={selected.status} /> : null}
+                </Stack>
+              </Box>
+            </Stack>
+            <Stack spacing={1.25} mt={2} sx={{ "& svg": { color: "text.secondary" } }}>
+              {selected.is_recurring && REPEAT_LABEL[selected.recurring_pattern] ? (
+                <Stack direction="row" spacing={1.5} alignItems="center">
+                  <RepeatIcon fontSize="small" />
+                  <Typography variant="body2">{REPEAT_LABEL[selected.recurring_pattern]}</Typography>
+                </Stack>
+              ) : null}
+              {selected.location ? (
+                <Stack direction="row" spacing={1.5} alignItems="center">
+                  {selected.source === "appointment" ? <PhoneIcon fontSize="small" /> : <PlaceIcon fontSize="small" />}
+                  <Typography variant="body2">{selected.location}</Typography>
+                </Stack>
+              ) : null}
+              {selected.description ? (
+                <Stack direction="row" spacing={1.5} alignItems="flex-start">
+                  <NotesIcon fontSize="small" />
+                  <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                    {selected.description}
+                  </Typography>
+                </Stack>
+              ) : null}
+              {selected.created_by ? (
+                <Stack direction="row" spacing={1.5} alignItems="center">
+                  <PersonIcon fontSize="small" />
+                  <Typography variant="body2">Created by {selected.created_by}</Typography>
+                </Stack>
+              ) : null}
+            </Stack>
+          </Box>
+        ) : null}
+      </Popover>
+
       <Modal ref={modalRef} />
     </Page>
   );

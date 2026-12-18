@@ -380,6 +380,7 @@ Route::group(['middleware' => 'auth:api'], function ($router) {
         $router->get('/', [OfficeCalendarController::class, 'index']);
         $router->post('/', [OfficeCalendarController::class, 'store']);
         $router->get('/upcoming-reminders', [OfficeCalendarController::class, 'getUpcomingReminders']);
+        $router->get('/feed', [OfficeCalendarController::class, 'feed']);
         
         // Newsletter Subscribers (GET only - POST is public) - Must be before /{id} route
         $router->get('/subscribers', [OfficeCalendarSubscribersController::class, 'index']);

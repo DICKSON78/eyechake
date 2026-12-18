@@ -717,7 +717,7 @@ const Default = ({ setThemeMode, setUser, smsBalance }) => {
                 sx={accountItemSx}
                 onClick={() => {
                   handleAccountMenuClose();
-                  navigate("/settings/clinic-details");
+                  navigate("/settings/preferences");
                 }}
               >
                 <SettingsIcon /> Settings

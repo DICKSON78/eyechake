@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Traits\ApiResponse;
+use App\Models\Appointment;
 use App\Models\OfficeCalendarEvent;
+use App\Support\ClinicContext;
+use App\Support\Privileges;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -55,6 +58,161 @@ class OfficeCalendarController extends Controller
         $events = $query->orderBy('start_date', 'asc')->get();
 
         return $this->sendResponse($events, Response::HTTP_OK, 'Events retrieved successfully.');
+    }
+
+    /**
+     * Everything the calendar shows for a range: office events (repeating ones
+     * expanded into each occurrence), website appointments, and patients due back.
+     * The last two only for users who can see them in Reception.
+     */
+    public function feed(Request $request)
+    {
+        $request->validate([
+            'start_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'required|date_format:Y-m-d|after_or_equal:start_date',
+        ]);
+
+        $user = $request->user();
+        $from = Carbon::parse($request->start_date)->startOfDay();
+        $to = Carbon::parse($request->end_date)->endOfDay();
+
+        // Over a year of days is never needed by any view and would slow expansion.
+        if ($from->diffInDays($to) > 400) {
+            $to = $from->copy()->addDays(400)->endOfDay();
+        }
+
+        $events = OfficeCalendarEvent::with('creator:id,first_name,middle_name,last_name')
+            ->where('status', 'Active')
+            ->where('start_date', '<=', $to)
+            ->where(function ($q) use ($from) {
+                $q->where(fn ($q) => $q->where('is_recurring', false)->orWhereNull('is_recurring'))
+                    ->where(fn ($q) => $q->where('end_date', '>=', $from)->orWhere(fn ($q) => $q->whereNull('end_date')->where('start_date', '>=', $from)))
+                    ->orWhere(fn ($q) => $q->where('is_recurring', true)->where(fn ($q) => $q->whereNull('recurring_end_date')->orWhere('recurring_end_date', '>=', $from)));
+            })
+            ->orderBy('start_date')
+            ->get();
+
+        $items = [];
+        foreach ($events as $event) {
+            foreach ($this->occurrences($event, $from, $to) as [$start, $end]) {
+                $items[] = [
+                    'key' => 'event-' . $event->id . '-' . $start->format('YmdHi'),
+                    'source' => 'event',
+                    'id' => $event->id,
+                    'title' => $event->title,
+                    'description' => $event->description,
+                    'location' => $event->location,
+                    'event_type' => $event->event_type,
+                    'color' => $event->color ?: '#1976d2',
+                    'start' => $start->format('Y-m-d H:i:s'),
+                    'end' => $end->format('Y-m-d H:i:s'),
+                    'all_day' => (bool) $event->is_all_day,
+                    'is_recurring' => (bool) $event->is_recurring,
+                    'recurring_pattern' => $event->recurring_pattern,
+                    'reminder_type' => $event->reminder_type,
+                    'created_by' => optional($event->creator)->full_name,
+                    'raw' => $event,
+                ];
+            }
+        }
+
+        $canSeeReception = $user && Privileges::has($user, 'reception');
+
+        if ($canSeeReception) {
+            $appointments = Appointment::whereNotIn('status', ['Rejected', 'Cancelled'])
+                ->whereBetween(DB::raw('DATE(preferred_date)'), [$from->toDateString(), $to->toDateString()])
+                ->get(['id', 'first_name', 'last_name', 'phone', 'preferred_date', 'preferred_time', 'reason', 'message', 'status']);
+
+            foreach ($appointments as $appointment) {
+                $day = Carbon::parse($appointment->getRawOriginal('preferred_date'))->toDateString();
+                $time = preg_match('/^\d{1,2}:\d{2}/', (string) $appointment->preferred_time) ? substr($appointment->preferred_time, 0, 5) : null;
+                $start = Carbon::parse($day . ' ' . ($time ?: '00:00'));
+                $items[] = [
+                    'key' => 'appointment-' . $appointment->id,
+                    'source' => 'appointment',
+                    'id' => $appointment->id,
+                    'title' => trim($appointment->first_name . ' ' . $appointment->last_name),
+                    'description' => trim(($appointment->reason ?? '') . ($appointment->message ? ' - ' . $appointment->message : '')),
+                    'location' => $appointment->phone,
+                    'event_type' => 'Website appointment',
+                    'status' => $appointment->status,
+                    'color' => '#7b1fa2',
+                    'start' => $start->format('Y-m-d H:i:s'),
+                    'end' => $start->copy()->addMinutes(30)->format('Y-m-d H:i:s'),
+                    'all_day' => $time === null,
+                ];
+            }
+
+            $returns = DB::table('consultations')
+                ->where('status', 'Consulted')
+                ->where('patient_to_return', 'Yes')
+                ->whereBetween('to_return_date', [$from->toDateString(), $to->toDateString()])
+                ->when(ClinicContext::id(), fn ($q, $id) => $q->where('clinic_id', $id))
+                ->selectRaw('DATE(to_return_date) as day, COUNT(*) as total')
+                ->groupBy('day')
+                ->get();
+
+            foreach ($returns as $row) {
+                $items[] = [
+                    'key' => 'return-' . $row->day,
+                    'source' => 'return',
+                    'title' => $row->total . ' ' . ($row->total == 1 ? 'patient' : 'patients') . ' to return',
+                    'count' => (int) $row->total,
+                    'color' => '#ef6c00',
+                    'start' => $row->day . ' 00:00:00',
+                    'end' => $row->day . ' 23:59:59',
+                    'all_day' => true,
+                ];
+            }
+        }
+
+        usort($items, fn ($a, $b) => strcmp($a['start'], $b['start']));
+
+        return $this->sendResponse([
+            'items' => $items,
+            'sources' => [
+                'event' => true,
+                'appointment' => $canSeeReception,
+                'return' => $canSeeReception,
+            ],
+        ], Response::HTTP_OK, 'Calendar retrieved successfully.');
+    }
+
+    /** Start and end of each time the event happens inside the range. */
+    private function occurrences(OfficeCalendarEvent $event, Carbon $from, Carbon $to): array
+    {
+        $start = Carbon::parse($event->start_date);
+        $end = $event->end_date ? Carbon::parse($event->end_date) : $start->copy()->addHour();
+        if ($end->lt($start)) {
+            $end = $start->copy();
+        }
+        $length = $start->diffInSeconds($end);
+
+        if (!$event->is_recurring || !in_array($event->recurring_pattern, ['daily', 'weekly', 'monthly', 'yearly'])) {
+            return $end->gte($from) && $start->lte($to) ? [[$start, $end]] : [];
+        }
+
+        $until = $event->recurring_end_date ? Carbon::parse($event->recurring_end_date)->endOfDay() : $to;
+        $limit = $until->lt($to) ? $until : $to;
+        $result = [];
+        $n = 0;
+        $current = $start->copy();
+
+        while ($current->lte($limit) && $n < 1000) {
+            $currentEnd = $current->copy()->addSeconds($length);
+            if ($currentEnd->gte($from)) {
+                $result[] = [$current->copy(), $currentEnd];
+            }
+            $n++;
+            $current = match ($event->recurring_pattern) {
+                'daily' => $start->copy()->addDays($n),
+                'weekly' => $start->copy()->addWeeks($n),
+                'monthly' => $start->copy()->addMonthsNoOverflow($n),
+                'yearly' => $start->copy()->addYearsNoOverflow($n),
+            };
+        }
+
+        return $result;
     }
 
     /**
