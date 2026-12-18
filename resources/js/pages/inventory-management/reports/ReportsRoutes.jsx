@@ -1,8 +1,7 @@
 import React from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import ItemBalance from "./ItemBalance";
 import ItemQuantityDispensed from "./ItemQuantityDispensed";
-import StockAlerts from "../StockAlerts";
 
 const ReportsRoutes = () => {
   return (
@@ -17,10 +16,10 @@ const ReportsRoutes = () => {
         element={<ItemQuantityDispensed />}
       />
       
-      {/* Stock Alerts */}
+      {/* Stock Alerts has one page, in the main Stock Management menu. */}
       <Route
         path="/stock-alerts"
-        element={<StockAlerts />}
+        element={<Navigate to="/inventory-management/stock-alerts" replace />}
       />
       
       {/* Legacy routes for backward compatibility */}

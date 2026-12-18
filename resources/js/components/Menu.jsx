@@ -832,12 +832,6 @@ const Menu = ({ drawerOpen, setDrawerOpen, user, ...rest }) => {
                 },
               ],
             },
-            {
-              title: "Stock Alerts",
-              icon: <WarningIcon />,
-              to: "/inventory-management/reports/stock-alerts",
-              show: getMenuVisibility('STOCK MANAGEMENT'),
-            },
           ],
         },
         {
