@@ -66,6 +66,14 @@ const SOURCES = [
   { key: "return", label: "Patients to return", color: "#ef6c00" },
 ];
 
+// Patients due back: few, some, or many on one day, so busy days stand out.
+const RETURN_LEVELS = [
+  { max: 2, color: "#2e7d32", label: "1-2 patients" },
+  { max: 5, color: "#ef6c00", label: "3-5 patients" },
+  { max: Infinity, color: "#c62828", label: "6 or more" },
+];
+const returnColor = (count) => RETURN_LEVELS.find((level) => (count || 0) <= level.max).color;
+
 const REPEAT_LABEL = { daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year" };
 
 const parse = (value) => new Date(String(value).replace(" ", "T"));
@@ -245,6 +253,7 @@ const EventChip = ({ item, onClick, showTime = true }) => {
               bgcolor: alpha(item.color, 0.12),
               color: item.color,
               borderLeft: `3px solid ${item.color}`,
+              borderRadius: "0 4px 4px 0",
               "&:hover": { bgcolor: alpha(item.color, 0.2) },
             }
           : { bgcolor: item.color, color: "#fff", "&:hover": { filter: "brightness(0.92)" } }),
@@ -313,7 +322,12 @@ const Calendar = () => {
     () =>
       (data?.items || [])
         .filter((item) => shown[item.source] !== false)
-        .map((item) => ({ ...item, _start: parse(item.start), _end: parse(item.end) })),
+        .map((item) => ({
+          ...item,
+          ...(item.source === "return" ? { color: returnColor(item.count) } : {}),
+          _start: parse(item.start),
+          _end: parse(item.end),
+        })),
     [data, shown]
   );
 
@@ -761,6 +775,18 @@ const Calendar = () => {
                 <Typography variant="body2">{source.label}</Typography>
               </Stack>
             ))}
+            {sources.some((s) => s.key === "return") && shown.return !== false ? (
+              <Stack spacing={0.5} sx={{ pl: 5, mt: 0.5 }}>
+                {RETURN_LEVELS.map((level) => (
+                  <Stack key={level.label} direction="row" spacing={1} alignItems="center">
+                    <Box sx={{ width: 10, height: 10, bgcolor: level.color, borderRadius: "0 3px 3px 0" }} />
+                    <Typography variant="caption" color="text.secondary">
+                      {level.label}
+                    </Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            ) : null}
             <Divider sx={{ my: 2 }} />
             <Typography variant="body2" fontWeight={700} mb={1}>
               Coming up
