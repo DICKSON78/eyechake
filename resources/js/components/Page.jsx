@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useCallback, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import {
   Box,
   Breadcrumbs,
@@ -9,6 +10,10 @@ import {
   Typography,
 } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRightRounded";
+import BackButton, { PageBackContext } from "./BackButton";
+
+// A route that names one record (":patientId", ":id", ":billId", ...) is a detail page.
+const isRecordParam = (name) => name === "id" || /Id$/.test(name);
 
 const Header = ({
   title,
@@ -58,8 +63,25 @@ const Header = ({
   );
 };
 
-const Page = ({ breadcrumbs, children }) => {
+/**
+ * back: "auto" (default) shows a Back button on detail pages, true always, false never.
+ * A page with its own Back button hides this one with useOwnBackButton().
+ */
+const Page = ({ breadcrumbs, children, back = "auto" }) => {
   breadcrumbs = breadcrumbs || [];
+
+  const params = useParams();
+  const [ownBackButtons, setOwnBackButtons] = useState(0);
+  const suppress = useCallback(() => {
+    setOwnBackButtons((n) => n + 1);
+    return () => setOwnBackButtons((n) => n - 1);
+  }, []);
+  const backContext = useMemo(() => ({ suppress }), [suppress]);
+
+  const isDetailPage = Object.entries(params).some(([name, value]) => isRecordParam(name) && value);
+  const showBack = ownBackButtons === 0 && (back === true || (back === "auto" && isDetailPage));
+  // Opened directly, go to the closest list in the breadcrumbs.
+  const fallback = [...breadcrumbs].reverse().find((e) => e.to)?.to;
 
   const getBreadcrumbs = () => {
     return (
@@ -94,7 +116,7 @@ const Page = ({ breadcrumbs, children }) => {
 
   return (
     <React.Fragment>
-      {breadcrumbs.length ? (
+      {breadcrumbs.length || showBack ? (
         <React.Fragment>
           <Paper
             square
@@ -107,7 +129,12 @@ const Page = ({ breadcrumbs, children }) => {
               maxWidth: '100%',
             }}
           >
-            {getBreadcrumbs()}
+            <Stack direction="row" alignItems="center" spacing={2}>
+              <Box flexGrow={1} minWidth={0}>
+                {getBreadcrumbs()}
+              </Box>
+              {showBack ? <BackButton size="small" fallback={fallback} /> : null}
+            </Stack>
           </Paper>
           <Divider />
         </React.Fragment>
@@ -122,7 +149,7 @@ const Page = ({ breadcrumbs, children }) => {
           boxSizing: 'border-box',
         }}
       >
-        {children}
+        <PageBackContext.Provider value={backContext}>{children}</PageBackContext.Provider>
       </Box>
     </React.Fragment>
   );

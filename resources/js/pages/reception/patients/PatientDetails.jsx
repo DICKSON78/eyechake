@@ -37,10 +37,13 @@ import DownloadIcon from "@mui/icons-material/DownloadRounded";
 import { useFetch, useToast } from "../../../hooks";
 import { formatDate, formatError, getAge } from "../../../helpers";
 import { DetailItem } from "../../../components/DetailsView";
+import BackButton, { useOwnBackButton } from "../../../components/BackButton";
 import ReferralPDF from "../../consultation-room/referrals/ReferralPDF";
 
 const PatientDetails = ({ setLoading, onLoadSuccess }) => {
   const { patientId } = useParams();
+  // Back sits next to Download, so the page does not add its own.
+  useOwnBackButton();
   const addToast = useToast();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -469,6 +472,7 @@ const PatientDetails = ({ setLoading, onLoadSuccess }) => {
               Patient Details
             </Typography>
             <Box sx={{ display: 'flex', gap: 1 }}>
+              <BackButton />
               <Tooltip title="Download Patient Details">
                 <Button
                   variant="contained"

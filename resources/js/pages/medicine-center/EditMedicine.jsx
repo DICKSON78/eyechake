@@ -126,6 +126,7 @@ const EditMedicine = () => {
 
   return (
     <Page
+      back={false}
       title="Edit Medicine"
       breadcrumbs={[
         { title: "Home" },
@@ -137,7 +138,7 @@ const EditMedicine = () => {
       <Card>
         <PageHeader
           title={`Edit Medicine`}
-          action={
+          trailing={
             <Button variant="outlined" startIcon={<BackIcon />} onClick={() => navigate(-1)}>
               Back
             </Button>

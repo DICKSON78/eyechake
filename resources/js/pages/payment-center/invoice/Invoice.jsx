@@ -334,6 +334,7 @@ const Invoice = () => {
   if (loadingPayment) {
     return (
       <Page
+        back={false}
         title="Invoice"
         breadcrumbs={[
           { title: "Home" },
@@ -358,6 +359,7 @@ const Invoice = () => {
   if (paymentError && !invoiceData) {
     return (
       <Page
+        back={false}
         title="Invoice"
         breadcrumbs={[
           { title: "Home" },
@@ -391,6 +393,7 @@ const Invoice = () => {
   if (!invoiceData || !invoiceData.payment || !invoiceData.payment.id) {
     return (
       <Page
+        back={false}
         title="Invoice"
         breadcrumbs={[
           { title: "Home" },
@@ -470,6 +473,7 @@ const Invoice = () => {
 
   return (
     <Page
+      back={false}
       title="Invoice"
       breadcrumbs={[
         { title: "Home" },

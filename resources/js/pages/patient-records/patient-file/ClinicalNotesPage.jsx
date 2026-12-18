@@ -29,6 +29,7 @@ const ClinicalNotesPage = () => {
 
   return (
     <Page
+      back={false}
       breadcrumbs={[
         { title: "Home" },
         { title: "Patient Records" },

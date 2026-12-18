@@ -300,7 +300,7 @@ const MedicineAlerts = () => {
       <Card>
         <PageHeader
           title="Medicine Alerts"
-          action={
+          trailing={
             <Box sx={{ display: 'flex', gap: 1 }}>
               <Tooltip title="Refresh Alerts">
                 <IconButton onClick={handleRefresh}>

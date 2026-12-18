@@ -121,7 +121,7 @@ const PatientRecords = () => {
                 navigate(`${basePath}/attachments`, { replace: true });
               }
             }}
-            sx={{ mt: 2 }}
+            sx={{ mt: 2, mb: 2 }}
           >
             <Tab label="Patient File" />
             <Tab label="Payment History" />
