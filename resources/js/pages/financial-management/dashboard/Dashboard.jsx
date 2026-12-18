@@ -14,7 +14,6 @@ import {
   Button,
   Stack,
   Chip,
-  Paper,
 } from "@mui/material";
 import {
   AccountBalanceRounded as FinancialIcon,
@@ -93,31 +92,15 @@ const Dashboard = () => {
         expense_trends: [],
       },
     },
-    (response) => {
-      console.log('Financial Dashboard API Response:', response);
-      console.log('API Data:', response.data);
-      console.log('API Data Data:', response.data?.data);
-      console.log('API Summary:', response.data?.data?.summary);
-      console.log('Daily Collections:', response.data?.data?.summary?.daily_collections);
-      console.log('Total Sales:', response.data?.data?.summary?.total_debit);
-      return response.data.data; // Return the actual data, not the wrapper
-    }
+    (response) => response.data.data
   );
 
   useEffect(() => {
     document.title = `Financial Management Dashboard - ${window.APP_NAME}`;
-    console.log('Financial Dashboard - User:', window.user);
-    console.log('Financial Dashboard - DateParams:', dateParams);
-    console.log('Financial Dashboard - Data received:', data);
-    console.log('Financial Dashboard - Summary:', data?.summary);
-    console.log('Financial Dashboard - Daily Collections from data:', data?.summary?.daily_collections);
-    console.log('Financial Dashboard - Chart Data:', data?.statistics);
-    console.log('Financial Dashboard - Top Expense Categories:', data?.statistics?.top_expense_categories);
-  }, [data]);
+  }, []);
 
   useEffect(() => {
     if (error) {
-      console.error("Dashboard API Error:", error);
       if (error?.response?.status === 401) {
         addToast({ message: "Authentication failed. Please login again.", severity: "error" });
         localStorage.removeItem("token");
@@ -140,9 +123,8 @@ const Dashboard = () => {
       setDateParams({
         start_date: formatDateForDb(startDate),
         end_date: formatDateForDb(endDate),
-        clinic_id: window.user?.clinic_id || 1, // Use actual user's clinic_id with fallback
+        clinic_id: window.user?.clinic_id || 1,
       });
-      handleFetch();
     } else {
       addToast({ message: "Please select valid date range", severity: "warning" });
     }
@@ -155,9 +137,8 @@ const Dashboard = () => {
     setDateParams({
       start_date: formatDateForDb(today),
       end_date: formatDateForDb(today),
-      clinic_id: window.user?.clinic_id || 1, // Use actual user's clinic_id with fallback
+      clinic_id: window.user?.clinic_id || 1,
     });
-    handleFetch();
   };
 
   const profitMargin = data.summary?.total_revenue > 0 
@@ -187,14 +168,7 @@ const Dashboard = () => {
         <Box>
           <Typography
             variant="h4"
-            sx={{
-              fontWeight: 700,
-              mb: 0.5,
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              backgroundClip: 'text',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-            }}
+            sx={{ fontWeight: 700, mb: 0.5 }}
           >
             Financial Management Dashboard
           </Typography>
@@ -232,12 +206,6 @@ const Dashboard = () => {
             size="small"
             startIcon={<DateRangeIcon />}
             onClick={handleDateChange}
-            sx={{
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              '&:hover': {
-                background: 'linear-gradient(135deg, #5568d3 0%, #653a8f 100%)',
-              },
-            }}
           >
             Apply
           </Button>
@@ -356,26 +324,14 @@ const Dashboard = () => {
               </Grid>
             </Grid>
           </DashboardSection>
-          <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
+          <Grid container spacing={{ xs: 2, md: 3 }}>
             <Grid size={{ xs: 12, md: 8 }}>
-              <Card
-                sx={{
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
-                  borderRadius: '16px',
-                }}
-              >
+              <Card>
                 <CardHeader
                   title="Revenue vs Expenses Trend"
                   subheader="Last 7 days comparison"
-                  titleTypographyProps={{
-                    variant: "h6",
-                    fontWeight: 700,
-                    color: '#1C1C1C',
-                  }}
-                  subheaderTypographyProps={{
-                    variant: "body2",
-                    color: 'text.secondary',
-                  }}
+                  titleTypographyProps={{ variant: "h6", fontWeight: 700 }}
+                  subheaderTypographyProps={{ variant: "body2" }}
                 />
                 <Divider />
                 <CardContent>
@@ -431,24 +387,12 @@ const Dashboard = () => {
             </Grid>
 
             <Grid size={{ xs: 12, md: 4 }}>
-              <Card
-                sx={{
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
-                  borderRadius: '16px',
-                }}
-              >
+              <Card>
                 <CardHeader
                   title="Expense Categories"
                   subheader="Top categories breakdown"
-                  titleTypographyProps={{
-                    variant: "h6",
-                    fontWeight: 700,
-                    color: '#1C1C1C',
-                  }}
-                  subheaderTypographyProps={{
-                    variant: "body2",
-                    color: 'text.secondary',
-                  }}
+                  titleTypographyProps={{ variant: "h6", fontWeight: 700 }}
+                  subheaderTypographyProps={{ variant: "body2" }}
                 />
                 <Divider />
                 <CardContent>
@@ -486,200 +430,6 @@ const Dashboard = () => {
             </Grid>
           </Grid>
 
-          <Card
-            sx={{
-              boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
-              borderRadius: '16px',
-              background: 'linear-gradient(135deg, #F8F9FA 0%, #FFFFFF 100%)',
-            }}
-          >
-            <CardHeader
-              title="Quick Actions"
-              subheader="Common financial management tasks"
-              titleTypographyProps={{
-                variant: "h6",
-                fontWeight: 700,
-                color: '#1C1C1C',
-              }}
-              subheaderTypographyProps={{
-                variant: "body2",
-                color: 'text.secondary',
-              }}
-            />
-            <Divider />
-            <CardContent>
-              <Grid container spacing={{ xs: 2, sm: 3 }}>
-                <Grid size={{ xs: 6, sm: 4, md: 3 }}>
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 2.5,
-                      textAlign: 'center',
-                      cursor: 'pointer',
-                      border: '2px solid transparent',
-                      borderRadius: '12px',
-                      transition: 'all 0.3s ease',
-                      bgcolor: 'white',
-                      '&:hover': {
-                        borderColor: green[300],
-                        transform: 'translateY(-4px)',
-                        boxShadow: '0 8px 20px rgba(76, 175, 80, 0.2)',
-                      },
-                    }}
-                    onClick={() => navigate('/financial-management/expenses')}
-                  >
-                    <Box
-                      sx={{
-                        width: 56,
-                        height: 56,
-                        borderRadius: '50%',
-                        bgcolor: green[100],
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        mx: 'auto',
-                        mb: 1.5,
-                      }}
-                    >
-                      <AddIcon sx={{ fontSize: 28, color: green[600] }} />
-                    </Box>
-                    <Typography variant="subtitle2" fontWeight={600} color="text.primary">
-                      Add Expense
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                      Record new expense
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid size={{ xs: 6, sm: 4, md: 3 }}>
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 2.5,
-                      textAlign: 'center',
-                      cursor: 'pointer',
-                      border: '2px solid transparent',
-                      borderRadius: '12px',
-                      transition: 'all 0.3s ease',
-                      bgcolor: 'white',
-                      '&:hover': {
-                        borderColor: blue[300],
-                        transform: 'translateY(-4px)',
-                        boxShadow: '0 8px 20px rgba(33, 150, 243, 0.2)',
-                      },
-                    }}
-                    onClick={() => navigate('/financial-management/expense-payments')}
-                  >
-                    <Box
-                      sx={{
-                        width: 56,
-                        height: 56,
-                        borderRadius: '50%',
-                        bgcolor: blue[100],
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        mx: 'auto',
-                        mb: 1.5,
-                      }}
-                    >
-                      <PaymentsIcon sx={{ fontSize: 28, color: blue[600] }} />
-                    </Box>
-                    <Typography variant="subtitle2" fontWeight={600} color="text.primary">
-                      Expense Payments
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                      Manage payments
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid size={{ xs: 6, sm: 4, md: 3 }}>
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 2.5,
-                      textAlign: 'center',
-                      cursor: 'pointer',
-                      border: '2px solid transparent',
-                      borderRadius: '12px',
-                      transition: 'all 0.3s ease',
-                      bgcolor: 'white',
-                      '&:hover': {
-                        borderColor: purple[300],
-                        transform: 'translateY(-4px)',
-                        boxShadow: '0 8px 20px rgba(156, 39, 176, 0.2)',
-                      },
-                    }}
-                    onClick={() => navigate('/financial-management/reports')}
-                  >
-                    <Box
-                      sx={{
-                        width: 56,
-                        height: 56,
-                        borderRadius: '50%',
-                        bgcolor: purple[100],
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        mx: 'auto',
-                        mb: 1.5,
-                      }}
-                    >
-                      <ReportsIcon sx={{ fontSize: 28, color: purple[600] }} />
-                    </Box>
-                    <Typography variant="subtitle2" fontWeight={600} color="text.primary">
-                      Financial Reports
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                      View all reports
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid size={{ xs: 6, sm: 4, md: 3 }}>
-                  <Paper
-                    elevation={0}
-                    sx={{
-                      p: 2.5,
-                      textAlign: 'center',
-                      cursor: 'pointer',
-                      border: '2px solid transparent',
-                      borderRadius: '12px',
-                      transition: 'all 0.3s ease',
-                      bgcolor: 'white',
-                      '&:hover': {
-                        borderColor: teal[300],
-                        transform: 'translateY(-4px)',
-                        boxShadow: '0 8px 20px rgba(0, 150, 136, 0.2)',
-                      },
-                    }}
-                    onClick={() => navigate('/financial-management/reports/balance-sheet')}
-                  >
-                    <Box
-                      sx={{
-                        width: 56,
-                        height: 56,
-                        borderRadius: '50%',
-                        bgcolor: teal[100],
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        mx: 'auto',
-                        mb: 1.5,
-                      }}
-                    >
-                      <FinancialIcon sx={{ fontSize: 28, color: teal[600] }} />
-                    </Box>
-                    <Typography variant="subtitle2" fontWeight={600} color="text.primary">
-                      Balance Sheet
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                      Financial overview
-                    </Typography>
-                  </Paper>
-                </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
         </React.Fragment>
       ) : (
         <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "50vh" }}>

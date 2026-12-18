@@ -99,7 +99,7 @@ const Expenses = ({ module, createdBy }) => {
       />
     );
 
-    modalRef.current.open("Edit Expense", component);
+    modalRef.current.open("Edit Expense", component, "md");
   };
 
   const openExpensePaymentsModal = (item) => {

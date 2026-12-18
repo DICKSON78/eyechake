@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, Grid, Typography, Box, Chip, Divider } from "@mui/material";
+import {
+  TrendingUpRounded as IncomeIcon,
+  MoneyOffRounded as ExpenseIcon,
+  AccountBalanceWalletRounded as BalanceIcon,
+} from "@mui/icons-material";
+import { blue, green, orange, red } from "@mui/material/colors";
 import Page from "../../../components/Page";
+import InfoCard from "../../dashboard/InfoCard";
 import Report from "../../../components/reports/Report";
 import DatePicker from "../../../components/DatePicker";
 import Select from "../../../components/Select";
@@ -9,8 +16,8 @@ import { formatDateForDb, getDateRangeTitle, numberFormat } from "../../../helpe
 const BalanceSheet = () => {
   const [params, setParams] = useState({
     report_period: "daily",
-    start_date: undefined,
-    end_date: undefined,
+    start_date: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    end_date: new Date(),
   });
 
   const [summary, setSummary] = useState({
@@ -73,6 +80,8 @@ const BalanceSheet = () => {
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
               <Select
                 label="Report Period"
+                optionsLabel="label"
+                optionsValue="value"
                 fullWidth
                 value={params.report_period}
                 onChange={(value) =>
@@ -115,86 +124,32 @@ const BalanceSheet = () => {
       </Card>
 
       {/* Summary Cards */}
-      {summary && (
-        <Grid 
-          container 
-          spacing={{ xs: 2, sm: 2, md: 3 }} 
-          sx={{ mb: 4 }}
-        >
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <Card 
-              sx={{ 
-                bgcolor: "success.light", 
-                color: "white",
-                height: "100%",
-                transition: "transform 0.2s, box-shadow 0.2s",
-                "&:hover": {
-                  transform: "translateY(-2px)",
-                  boxShadow: 4,
-                },
-              }}
-            >
-              <CardContent>
-                <Typography variant="subtitle2" gutterBottom sx={{ opacity: 0.9 }}>
-                  Total Debit (Income)
-                </Typography>
-                <Typography variant="h5" fontWeight="bold">
-                  {numberFormat(summary.total_debit || 0)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <Card 
-              sx={{ 
-                bgcolor: "error.light", 
-                color: "white",
-                height: "100%",
-                transition: "transform 0.2s, box-shadow 0.2s",
-                "&:hover": {
-                  transform: "translateY(-2px)",
-                  boxShadow: 4,
-                },
-              }}
-            >
-              <CardContent>
-                <Typography variant="subtitle2" gutterBottom sx={{ opacity: 0.9 }}>
-                  Total Credit (Expenses)
-                </Typography>
-                <Typography variant="h5" fontWeight="bold">
-                  {numberFormat(summary.total_credit || 0)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <Card
-              sx={{
-                bgcolor:
-                  (summary.balance || 0) >= 0
-                    ? "info.light"
-                    : "warning.light",
-                color: "white",
-                height: "100%",
-                transition: "transform 0.2s, box-shadow 0.2s",
-                "&:hover": {
-                  transform: "translateY(-2px)",
-                  boxShadow: 4,
-                },
-              }}
-            >
-              <CardContent>
-                <Typography variant="subtitle2" gutterBottom sx={{ opacity: 0.9 }}>
-                  Balance
-                </Typography>
-                <Typography variant="h5" fontWeight="bold">
-                  {numberFormat(summary.balance || 0)}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
+      <Grid container spacing={{ xs: 2, md: 3 }} sx={{ mb: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+          <InfoCard
+            title="Total Debit (Income)"
+            count={numberFormat(summary.total_debit || 0)}
+            icon={<IncomeIcon />}
+            color={green[500]}
+          />
         </Grid>
-      )}
+        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+          <InfoCard
+            title="Total Credit (Expenses)"
+            count={numberFormat(summary.total_credit || 0)}
+            icon={<ExpenseIcon />}
+            color={red[400]}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+          <InfoCard
+            title="Balance"
+            count={numberFormat(summary.balance || 0)}
+            icon={<BalanceIcon />}
+            color={(summary.balance || 0) >= 0 ? blue[500] : orange[500]}
+          />
+        </Grid>
+      </Grid>
 
       <Report
         title={`Balance Sheet Report - ${getReportPeriodTitle()}`}
@@ -266,18 +221,18 @@ const BalanceSheet = () => {
           },
         ]}
         summationFooterColumns={[
-          { value: "TOTAL", span: 1, index: 1 },
+          { value: "TOTAL", span: 2, index: 1 },
           {
             reducer: (acc, item) => acc + (parseFloat(item.total_debit) || 0),
-            index: 2,
-          },
-          {
-            reducer: (acc, item) => acc + (parseFloat(item.total_credit) || 0),
             index: 3,
           },
           {
-            reducer: (acc, item) => acc + Math.max(0, parseFloat(item.balance) || 0),
+            reducer: (acc, item) => acc + (parseFloat(item.total_credit) || 0),
             index: 4,
+          },
+          {
+            reducer: (acc, item) => acc + (parseFloat(item.balance) || 0),
+            index: 5,
           },
         ]}
       />

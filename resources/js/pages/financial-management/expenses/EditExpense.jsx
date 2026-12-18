@@ -9,6 +9,8 @@ import {
   Grid,
   LinearProgress,
   Typography,
+  Stack,
+  Alert,
 } from "@mui/material";
 import Card from "@mui/material/Card";
 import Form from "../../../components/Form";
@@ -21,6 +23,7 @@ import {
   formatDateForDb,
   formatError,
   getValidationRules,
+  numberFormat,
 } from "../../../helpers";
 
 const validationRules = getValidationRules();
@@ -82,160 +85,131 @@ const EditExpense = ({ item, modal, fetchExpenses }) => {
     }
   };
 
+  const total = parseFloat(formData.total_amount) || 0;
+  const paid = parseFloat(item.paid_amount) || 0;
+  const balance = Math.max(0, total - paid);
+
+  const SummaryRow = ({ label, value, strong, color }) => (
+    <Stack direction="row" justifyContent="space-between" alignItems="center" py={1}>
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography variant={strong ? "subtitle1" : "body2"} fontWeight={strong ? 700 : 600} color={color}>
+        {value}
+      </Typography>
+    </Stack>
+  );
+
   return (
     <React.Fragment>
       {loading && <LinearProgress />}
-      <CardContent sx={{ p: 0 }}>
-        <Form ref={formRef}>
-          {/* Basic Information Section */}
-          <Card variant="outlined" sx={{ mb: 3, boxShadow: 1 }}>
-            <CardHeader 
-              title="Expense Information" 
-              titleTypographyProps={{ variant: "h6", fontWeight: 600 }}
-            />
-            <Divider />
-            <CardContent>
-              <Grid container spacing={{ xs: 2, sm: 2, md: 3 }}>
-                <Grid size={{ xs: 12, md: 6 }}>
+      <CardContent>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, md: 7 }}>
+            <Card variant="outlined">
+              <CardHeader title="Expense Details" />
+              <Divider />
+              <CardContent>
+                <Form ref={formRef}>
                   <Select
                     ref={categoryRef}
-                    label="Category *"
+                    label="Category"
                     fullWidth
                     required
                     options={categories}
                     optionsLabel="name"
                     optionsValue="id"
-                    isOptionEqualToValue={(option, value) => option.id === value.id}
-                    value={categories.find((e) => e.id === formData.category_id)}
-                    onChange={(value) =>
-                      setFormData({ ...formData, category_id: value })
-                    }
+                    value={formData.category_id}
+                    onChange={(value) => setFormData({ ...formData, category_id: value })}
+                    containerProps={{ mb: 2 }}
                   />
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <DatePicker
-                    ref={dateRef}
-                    label="Expense Date *"
-                    fullWidth
-                    required
-                    value={formData.expense_date || null}
-                    onChange={(value) =>
-                      setFormData({
-                        ...formData,
-                        expense_date: !isNaN(value) ? value : null,
-                      })
-                    }
-                  />
-                </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
-
-          {/* Amount Information Section */}
-          <Card variant="outlined" sx={{ mb: 3, boxShadow: 1 }}>
-            <CardHeader 
-              title="Amount Details" 
-              titleTypographyProps={{ variant: "h6", fontWeight: 600 }}
-            />
-            <Divider />
-            <CardContent>
-              <Grid container spacing={{ xs: 2, sm: 2, md: 3 }}>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    ref={totalAmountRef}
-                    label="Total Amount (TZS) *"
-                    fullWidth
-                    required
-                    type="number"
-                    placeholder="0.00"
-                    defaultValue={formData.total_amount}
-                    rules={[
-                      validationRules.number,
-                      (value) => value >= 0 || "Amount cannot be negative.",
-                    ]}
-                    onChange={(value) =>
-                      setFormData({ ...formData, total_amount: value })
-                    }
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <Box
-                    sx={{
-                      p: 2,
-                      borderRadius: 1,
-                      bgcolor: "grey.50",
-                      border: "1px solid",
-                      borderColor: "divider",
-                      height: "100%",
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
-                      Current Paid Amount
-                    </Typography>
-                    <Typography variant="h6" color="text.primary" fontWeight="bold">
-                      TZS {parseFloat(item.paid_amount || 0).toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>
-                      Note: Paid amount cannot be edited here. Use the Payments section to manage payments.
-                    </Typography>
-                  </Box>
-                </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
-
-          {/* Description Section */}
-          <Card variant="outlined" sx={{ mb: 3, boxShadow: 1 }}>
-            <CardHeader 
-              title="Additional Details" 
-              titleTypographyProps={{ variant: "h6", fontWeight: 600 }}
-            />
-            <Divider />
-            <CardContent>
-              <Grid container spacing={{ xs: 2, sm: 2, md: 3 }}>
-                <Grid size={{ xs: 12 }}>
+                  <Grid container spacing={2} sx={{ mb: 2 }}>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <DatePicker
+                        ref={dateRef}
+                        label="Expense Date"
+                        fullWidth
+                        required
+                        value={formData.expense_date || null}
+                        onChange={(value) =>
+                          setFormData({ ...formData, expense_date: !isNaN(value) ? value : null })
+                        }
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <TextField
+                        ref={totalAmountRef}
+                        label="Total Amount (TZS)"
+                        fullWidth
+                        required
+                        type="number"
+                        placeholder="0.00"
+                        defaultValue={formData.total_amount}
+                        rules={[
+                          validationRules.number,
+                          (value) => value >= 0 || "Amount cannot be negative.",
+                          (value) =>
+                            parseFloat(value) >= paid ||
+                            `Cannot be less than what is already paid (${numberFormat(paid)}).`,
+                        ]}
+                        onChange={(value) => setFormData({ ...formData, total_amount: value })}
+                      />
+                    </Grid>
+                  </Grid>
                   <TextField
                     ref={descriptionRef}
                     label="Description"
                     fullWidth
                     multiline
-                    rows={4}
-                    placeholder="Enter expense description or notes..."
+                    rows={3}
+                    placeholder="What was this expense for?"
                     defaultValue={formData.description}
-                    onChange={(value) =>
-                      setFormData({ ...formData, description: value })
-                    }
+                    onChange={(value) => setFormData({ ...formData, description: value })}
                   />
-                </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
-        </Form>
+                </Form>
+              </CardContent>
+              <Divider />
+              <Box p={2}>
+                <Button
+                  disabled={loading}
+                  fullWidth
+                  variant="contained"
+                  color="primary"
+                  size="large"
+                  onClick={handleSubmit}
+                >
+                  {loading ? "Saving..." : "Save Changes"}
+                </Button>
+              </Box>
+            </Card>
+          </Grid>
+          <Grid size={{ xs: 12, md: 5 }}>
+            <Card variant="outlined">
+              <CardHeader title="Payment Summary" />
+              <Divider />
+              <CardContent>
+                <SummaryRow label="Total Amount" value={numberFormat(total)} />
+                <Divider />
+                <SummaryRow label="Paid" value={numberFormat(paid)} color="success.main" />
+                <Divider />
+                <SummaryRow
+                  label="Balance"
+                  value={numberFormat(balance)}
+                  strong
+                  color={balance > 0 ? "error.main" : "success.main"}
+                />
+                <Alert severity="info" variant="outlined" sx={{ mt: 2 }}>
+                  Payments are added or removed from the Payments button on the expense list.
+                </Alert>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
       </CardContent>
-      <Divider />
-      <CardActions sx={{ p: 2, justifyContent: "flex-end", gap: 1 }}>
-        <Button
-          variant="outlined"
-          size="medium"
-          onClick={() => modal.close()}
-          sx={{ minWidth: 100 }}
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="contained"
-          size="medium"
-          onClick={handleSubmit}
-          disabled={loading}
-          sx={{ minWidth: 100 }}
-        >
-          {loading ? "Updating..." : "Update Expense"}
+      <CardActions>
+        <Box flexGrow={1} />
+        <Button variant="outlined" size="large" color="secondary" onClick={() => modal.close()}>
+          Close
         </Button>
       </CardActions>
     </React.Fragment>
